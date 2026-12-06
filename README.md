@@ -1,59 +1,36 @@
-# LearnFlow: LMS with a Smart Study Planner module
+# LearnFlow LMS & Study Planner (Monorepo)
 
-Next.js 14 (App Router) + TypeScript + Tailwind CSS + Supabase. Theme: white and water blue.
+LearnFlow is a full-stack Learning Management System with an adaptive Study Planner and real-time Live Dashboard cards.
 
-## 1. Set up the database (Supabase > SQL Editor)
-Run these files from the `supabase/` folder, in this order. Each one must say "Success" before the next.
+## Repository Structure
 
-0. `00_reset.sql`    OPTIONAL. Only if you ran the OLD setup before. It ERASES all tables and test data in the public schema (accounts in Authentication are kept).
-1. `01_schema.sql`   tables
-2. `02_security.sql` functions, triggers, row-level security, storage buckets
-3. `03_seed.sql`     the 9 study methods and their rules
+- `frontend/` — Next.js 14 (App Router) + TypeScript + Tailwind CSS + Supabase Auth
+- `backend/` — Node.js 20 + TypeScript + Express REST API (`/api/v1`)
+- `supabase/` — SQL schema, RLS policies, seed data, and `04_dashboard_functions.sql`
 
-## 2. Configure the app
-1. Copy `.env.example` to `.env.local`.
-2. Fill in your Supabase URL and anon key (Project Settings > API).
-   The URL must end at `.supabase.co`: no quotes, no trailing slash, no `/rest/v1`.
-3. Supabase > Authentication > Providers > Email: turn OFF "Confirm email" while developing.
+## Running Locally
 
-## 3. Run it
-    npm install
-    npm run dev
-Open http://localhost:3000
+### 1. Supabase Setup
+Run the SQL files in `supabase/` in order (`01_schema.sql`, `02_security.sql`, `03_seed.sql`, `04_dashboard_functions.sql`) in your Supabase SQL Editor.
 
-## 4. Make yourself admin (once)
-Register in the app, then run in the Supabase SQL Editor (use your email):
+### 2. Backend (`http://localhost:4000`)
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run dev
+```
 
-    update profiles set role = 'admin'
-    where id = (select id from auth.users where email = 'YOUR_EMAIL');
+### 3. Frontend (`http://localhost:3000`)
+```bash
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
 
-Log in again. From the admin area (Users) you can make other accounts instructors.
-
-## 5. Try the whole flow
-1. Admin: make a second account an instructor.
-2. Instructor: New course > add a module and a lesson > upload a file > Assignments > create one with a due date > Publish.
-3. Student: Course catalog > open the course > Enroll > study the lessons.
-4. Student: Study Planner > "Plan study" on the assignment. The planner picks a study method and explains why.
-5. Open the session: upload your own notes (or attach a course file), view them in the page, use the timer, finish the session.
-6. Student: submit the assignment. Instructor: grade it.
-
-## Project structure
-    app/                    routes (pages)
-      student/ instructor/ admin/   the three signed-in areas
-      student/planner/      Study Planner pages (module routes)
-    modules/
-      lms/actions/          LMS server actions (courses, enrollment, assignments, admin, auth)
-      planner/              Study Planner module: suggester engine, actions, timer, finder form
-    components/ui/          shared look: AppShell, NavLink, Flash, Logo, Wave...
-    components/lms/         LMS-specific components
-    lib/                    Supabase clients, helpers, types
-    supabase/               SQL files
-
-## Theme
-Colours live in `tailwind.config.ts` (the `water` palette). Shared classes (.btn, .card, .input...) live in `app/globals.css`.
-
-## Built so far / next
-Done: accounts and roles, courses, modules, lessons, materials, enrollment and approval, progress,
-assignments and grading, admin user management, Study Planner (deadlines, sessions, method suggester,
-own-material upload and in-page viewer, timer, notes, method rating, missed-session recovery).
-Next: quizzes, then planner tasks/availability/reminders, certificates, study groups and discussions, announcements.
+## Security & Architecture
+- The frontend authenticates users via Supabase Auth and sends `Authorization: Bearer <access_token>` to the Express backend.
+- The backend creates a per-request Supabase client forwarding that token so Supabase Row Level Security (RLS) remains the security boundary.
+- CORS is restricted to `FRONTEND_ORIGIN` configured in `backend/.env`.
+- Deployment: deploy `frontend/` to Vercel and `backend/` to any Node.js host (Render, Railway, Fly.io) with `FRONTEND_ORIGIN` set to your Vercel URL.

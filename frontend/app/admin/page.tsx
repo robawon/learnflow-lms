@@ -2,6 +2,7 @@ import Flash from "@/components/ui/Flash";
 import PageHeader from "@/components/ui/PageHeader";
 import GlowButton from "@/components/ui/GlowButton";
 import StatusBadge from "@/components/ui/StatusBadge";
+import { AdminLiveCards } from "@/components/dashboard/LiveCards";
 import { createClient } from "@/lib/supabase/server";
 import { formatDay } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
@@ -33,6 +34,8 @@ export default async function AdminUsers({
       />
 
       <Flash msg={searchParams.msg} error={searchParams.error} />
+
+      <AdminLiveCards />
 
       <div className="rounded-3xl border border-border bg-surface shadow-sm overflow-hidden">
         <div className="p-5 border-b border-border bg-surface-2/40 flex items-center justify-between">

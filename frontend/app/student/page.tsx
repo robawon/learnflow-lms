@@ -3,6 +3,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import GlowCard from "@/components/ui/GlowCard";
 import GlowButton from "@/components/ui/GlowButton";
 import { CountUp, ProgressRing } from "@/components/ui/Motion";
+import { StudentLiveCards } from "@/components/dashboard/LiveCards";
 import { createClient } from "@/lib/supabase/server";
 import { daysBetween, formatDateTime } from "@/lib/utils";
 
@@ -84,6 +85,9 @@ export default async function StudentHome() {
           </Link>
         }
       />
+
+      {/* Live Real-Time Dashboard Cards */}
+      <StudentLiveCards />
 
       {/* Primary Alive Stat Cards */}
       <div className="grid gap-5 sm:grid-cols-3">

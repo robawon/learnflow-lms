@@ -3,6 +3,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import GlowButton from "@/components/ui/GlowButton";
 import GlowCard from "@/components/ui/GlowCard";
 import StatusBadge from "@/components/ui/StatusBadge";
+import { InstructorLiveCards } from "@/components/dashboard/LiveCards";
 import { createClient } from "@/lib/supabase/server";
 
 // Instructor dashboard: Course overview with status chips, hover lift cards, and illustrated empty states
@@ -31,6 +32,9 @@ export default async function InstructorHome() {
           </Link>
         }
       />
+
+      {/* Live Teaching Overview */}
+      <InstructorLiveCards />
 
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {courses?.map((c) => (

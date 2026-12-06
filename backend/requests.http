@@ -1,0 +1,67 @@
+@baseUrl = http://localhost:4000/api/v1
+@token = YOUR_SUPABASE_ACCESS_TOKEN
+
+### Health
+GET {{baseUrl}}/health
+
+### Current User Profile
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### Public Courses
+GET {{baseUrl}}/courses?q=
+
+### Course Details
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000
+
+### Create Course (Instructor)
+POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Introduction to TypeScript",
+  "category": "Computer Science",
+  "enrollment": "open"
+}
+
+### Enroll in Course
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/enroll
+Authorization: Bearer {{token}}
+
+### My Study Sessions
+GET {{baseUrl}}/me/study-sessions
+Authorization: Bearer {{token}}
+
+### Suggest Study Method
+POST {{baseUrl}}/suggest
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "task_type": "concept",
+  "minutes": 45,
+  "difficulty": "medium"
+}
+
+### Live Dashboards
+GET {{baseUrl}}/dashboard/student
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/dashboard/instructor
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/dashboard/admin
+Authorization: Bearer {{token}}
+
+### Signed Upload URL
+POST {{baseUrl}}/files/signed-upload
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bucket": "personal-materials",
+  "path": "user-id/notes.pdf"
+}
