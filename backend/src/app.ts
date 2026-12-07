@@ -10,6 +10,9 @@ import v1Routes from "./routes/index";
 export function createApp() {
   const app = express();
 
+  // Behind Vercel's proxy, trust the first proxy so the rate limiter sees the real visitor address.
+  app.set("trust proxy", 1);
+
   app.use(helmet());
 
   const allowedOrigins = env.FRONTEND_ORIGIN.split(",").map((o) => o.trim());
@@ -28,3 +31,6 @@ export function createApp() {
   app.use(errorHandler);
   return app;
 }
+
+// Default export so hosts such as Vercel can find and run the Express app.
+export default createApp();
