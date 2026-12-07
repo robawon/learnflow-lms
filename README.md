@@ -16,10 +16,12 @@ Run the SQL files in `supabase/` in order (`01_schema.sql`, `02_security.sql`, `
 ### 2. Backend (`http://localhost:4000`)
 ```bash
 cd backend
-cp .env.example .env
+cp .env.example .env.local
 npm install
 npm run dev
 ```
+
+The backend loads `.env.local` first for local development and falls back to `.env`. Environment variables provided by the host take precedence over either file.
 
 ### 3. Frontend (`http://localhost:3000`)
 ```bash
@@ -32,5 +34,5 @@ npm run dev
 ## Security & Architecture
 - The frontend authenticates users via Supabase Auth and sends `Authorization: Bearer <access_token>` to the Express backend.
 - The backend creates a per-request Supabase client forwarding that token so Supabase Row Level Security (RLS) remains the security boundary.
-- CORS is restricted to `FRONTEND_ORIGIN` configured in `backend/.env`.
+- CORS is restricted to `FRONTEND_ORIGIN` configured in `backend/.env.local` or `backend/.env`.
 - Deployment: deploy `frontend/` to Vercel and `backend/` to any Node.js host (Render, Railway, Fly.io) with `FRONTEND_ORIGIN` set to your Vercel URL.
