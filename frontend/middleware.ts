@@ -13,8 +13,14 @@ const AREAS: Record<string, string> = {
 //  2. blocks suspended accounts,
 //  3. sends users to /dashboard if they open an area that is not for their role.
 export async function middleware(request: NextRequest) {
-  const { response, user, supabase } = await updateSession(request);
   const path = request.nextUrl.pathname;
+
+  // Never block or redirect same-origin API proxy requests.
+  if (path.startsWith("/api/v1")) {
+    return NextResponse.next();
+  }
+
+  const { response, user, supabase } = await updateSession(request);
 
   // Finds which protected area (if any) the current path belongs to.
   const area = Object.keys(AREAS).find((p) => path === p || path.startsWith(p + "/"));
