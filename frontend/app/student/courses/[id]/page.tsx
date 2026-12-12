@@ -62,13 +62,33 @@ export default async function StudentCourse({ params }: { params: { id: string }
     })
   );
 
+    const { data: announcements } = await supabase
+    .from("announcements")
+    .select("id,title,body,created_at")
+    .eq("course_id", params.id)
+    .order("created_at", { ascending: false })
+    .limit(5);
+
   return (
-    <StudentCourseViewer
-      course={course}
-      modules={modules}
-      materials={materials}
-      initialDoneIds={doneIds}
-      totalLessons={lessonIds.length}
-    />
+    <div className="space-y-6">
+      {announcements && announcements.length > 0 && (
+        <div className="card space-y-3">
+          <h2 className="font-semibold">Announcements</h2>
+          {announcements.map((a) => (
+            <div key={a.id}>
+              <p className="font-medium">{a.title}</p>
+              {a.body && <p className="whitespace-pre-wrap text-sm">{a.body}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      <StudentCourseViewer
+        course={course}
+        modules={modules}
+        materials={materials}
+        initialDoneIds={doneIds}
+        totalLessons={lessonIds.length}
+      />
+    </div>
   );
 }
