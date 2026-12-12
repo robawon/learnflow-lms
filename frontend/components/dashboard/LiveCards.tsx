@@ -6,16 +6,36 @@ import GlowButton from "@/components/ui/GlowButton";
 import { CountUp, ProgressRing } from "@/components/ui/Motion";
 import { formatCountdown, useLiveDashboard } from "@/lib/hooks/useLiveDashboard";
 
-// Live section header with pulsing green indicator dot.
-function LiveHeader({ title, onRefresh }: { title: string; onRefresh: () => void }) {
+// Live section header with pulsing green indicator dot (or amber polling indicator if Realtime drops).
+function LiveHeader({
+  title,
+  realtimeConnected,
+  onRefresh,
+}: {
+  title: string;
+  realtimeConnected: boolean;
+  onRefresh: () => void;
+}) {
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-2.5">
         <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
+          {realtimeConnected && (
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
+          )}
+          <span
+            className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+              realtimeConnected ? "bg-success" : "bg-warning"
+            }`}
+          />
         </span>
-        <span className="text-xs font-bold uppercase tracking-wider text-success">Live</span>
+        <span
+          className={`text-xs font-bold uppercase tracking-wider ${
+            realtimeConnected ? "text-success" : "text-warning"
+          }`}
+        >
+          {realtimeConnected ? "Live" : "Updating every 30 s"}
+        </span>
         <h2 className="font-serif text-lg font-bold text-main">{title}</h2>
       </div>
       <button
@@ -40,11 +60,22 @@ function LiveSkeleton() {
   );
 }
 
-// Error banner with retry button when live dashboard fails to load.
-function LiveError({ message, onRetry }: { message: string; onRetry: () => void }) {
+// Error banner with retry button shown only after 3 consecutive failed refreshes.
+function LiveError({
+  error,
+  onRetry,
+}: {
+  error: { reason: string; address: string | null };
+  onRetry: () => void;
+}) {
   return (
-    <div className="flex items-center justify-between rounded-2xl border border-danger/30 bg-danger-subtle/40 p-4 text-sm text-danger">
-      <span>Live updates paused: {message}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger-subtle/40 p-4 text-sm text-danger">
+      <div>
+        <p className="font-semibold">Live updates paused: {error.reason}</p>
+        {error.address && (
+          <p className="mt-0.5 text-xs opacity-80">Tried: {error.address}</p>
+        )}
+      </div>
       <button
         type="button"
         onClick={onRetry}
@@ -70,10 +101,11 @@ interface StudentDashboardData {
 
 // Live cards for the Student dashboard.
 export function StudentLiveCards() {
-  const { data, loading, error, now, refresh } = useLiveDashboard<StudentDashboardData>("student");
+  const { data, loading, error, realtimeConnected, now, refresh } = useLiveDashboard<StudentDashboardData>("student");
 
   if (loading) return <LiveSkeleton />;
-  if (error || !data) return <LiveError message={error ?? "No data"} onRetry={refresh} />;
+  if (error) return <LiveError error={error} onRetry={refresh} />;
+  if (!data) return <LiveSkeleton />;
 
   const goalPct = data.weekly_goal > 0 ? Math.min(100, Math.round((data.week_minutes / data.weekly_goal) * 100)) : 0;
   const continuePct =
@@ -89,7 +121,7 @@ export function StudentLiveCards() {
 
   return (
     <section className="space-y-4">
-      <LiveHeader title="Real-Time Study Pulse" onRefresh={refresh} />
+      <LiveHeader title="Real-Time Study Pulse" realtimeConnected={realtimeConnected} onRefresh={refresh} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Next Deadline */}
@@ -189,14 +221,15 @@ interface InstructorDashboardData {
 
 // Live cards for the Instructor dashboard.
 export function InstructorLiveCards() {
-  const { data, loading, error, refresh } = useLiveDashboard<InstructorDashboardData>("instructor");
+  const { data, loading, error, realtimeConnected, refresh } = useLiveDashboard<InstructorDashboardData>("instructor");
 
   if (loading) return <LiveSkeleton />;
-  if (error || !data) return <LiveError message={error ?? "No data"} onRetry={refresh} />;
+  if (error) return <LiveError error={error} onRetry={refresh} />;
+  if (!data) return <LiveSkeleton />;
 
   return (
     <section className="space-y-4">
-      <LiveHeader title="Live Teaching Overview" onRefresh={refresh} />
+      <LiveHeader title="Live Teaching Overview" realtimeConnected={realtimeConnected} onRefresh={refresh} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <GlowCard glowColor={data.waiting_grading > 0 ? "subtle" : "blue"}>
@@ -252,16 +285,17 @@ interface AdminDashboardData {
 
 // Live cards for the Admin dashboard.
 export function AdminLiveCards() {
-  const { data, loading, error, refresh } = useLiveDashboard<AdminDashboardData>("admin");
+  const { data, loading, error, realtimeConnected, refresh } = useLiveDashboard<AdminDashboardData>("admin");
 
   if (loading) return <LiveSkeleton />;
-  if (error || !data) return <LiveError message={error ?? "No data"} onRetry={refresh} />;
+  if (error) return <LiveError error={error} onRetry={refresh} />;
+  if (!data) return <LiveSkeleton />;
 
   const totalUsers = data.users_by_role.student + data.users_by_role.instructor + data.users_by_role.admin;
 
   return (
     <section className="space-y-4">
-      <LiveHeader title="Platform Live Telemetry" onRefresh={refresh} />
+      <LiveHeader title="Platform Live Telemetry" realtimeConnected={realtimeConnected} onRefresh={refresh} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <GlowCard>
