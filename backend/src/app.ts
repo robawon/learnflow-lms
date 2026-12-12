@@ -15,7 +15,12 @@ export function createApp() {
 
   app.use(helmet());
 
-  const allowedOrigins = env.FRONTEND_ORIGIN.split(",").map((o) => o.trim());
+  const allowedOrigins = env.FRONTEND_ORIGIN.split(",")
+    .map((o) => o.trim())
+    .filter((o) => o.length > 0 && o !== "*");
+
+  console.log("CORS allowed origins:", allowedOrigins.join(", ") || "(none)");
+
   app.use(
     cors({
       origin: allowedOrigins,
