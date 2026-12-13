@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { apiFetch } from "@/lib/api/client";
 import { formText, safeFileName, withFlash } from "@/lib/utils";
 
 // Collects the course detail fields from the create/edit form into one object.
@@ -22,37 +23,55 @@ function back(courseId: string, kind: "msg" | "error", message: string): never {
   redirect(withFlash(`/instructor/courses/${courseId}`, kind, message));
 }
 
-// Server action: creates a new course owned by the logged-in instructor (starts as a draft),
-// then opens its editor page. Row-level security rejects non-instructors.
+// Server action: creates a new course owned by the logged-in instructor via the backend API,
+// then opens its editor page.
 export async function createCourse(formData: FormData) {
   const supabase = createClient();
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) redirect("/login");
 
   const fields = courseFields(formData);
   if (!fields.title) redirect(withFlash("/instructor/courses/new", "error", "Title is required"));
 
-  const { data, error } = await supabase
-    .from("courses")
-    .insert({ ...fields, instructor_id: user.id })
-    .select("id")
-    .single();
-  if (error) redirect(withFlash("/instructor/courses/new", "error", error.message));
+  let created: { id: string };
+  try {
+    created = await apiFetch<{ id: string }>("/courses", {
+      method: "POST",
+      token: session.access_token,
+      body: JSON.stringify(fields),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.split("|")[0] : "Could not create course";
+    redirect(withFlash("/instructor/courses/new", "error", msg));
+  }
 
-  redirect(`/instructor/courses/${data.id}`);
+  redirect(`/instructor/courses/${created.id}`);
 }
 
-// Server action: saves changes to a course's details.
+// Server action: saves changes to a course's details via the backend API.
 export async function updateCourse(formData: FormData) {
   const supabase = createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) redirect("/login");
+
   const id = String(formData.get("id"));
   const fields = courseFields(formData);
   if (!fields.title) back(id, "error", "Title is required");
 
-  const { error } = await supabase.from("courses").update(fields).eq("id", id);
-  if (error) back(id, "error", error.message);
+  try {
+    await apiFetch(`/courses/${id}`, {
+      method: "PATCH",
+      token: session.access_token,
+      body: JSON.stringify(fields),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.split("|")[0] : "Could not update course";
+    back(id, "error", msg);
+  }
   back(id, "msg", "Course saved");
 }
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AuthenticatedRequest, optionalAuth, requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { idParamSchema } from "../schemas/common";
-import { badRequest, notFound } from "../utils/errors";
+import { badRequest, forbidden, notFound } from "../utils/errors";
 
 const router = Router();
 
@@ -11,9 +11,11 @@ const createCourseSchema = z.object({
   title: z.string().min(2).max(200),
   description: z.string().optional().nullable(),
   category: z.string().optional().nullable(),
+  kind: z.string().optional().default("theory"),
   objectives: z.string().optional().nullable(),
   prerequisites: z.string().optional().nullable(),
   enrollment: z.enum(["open", "approval", "restricted"]).default("open"),
+  min_quiz_score: z.coerce.number().int().min(0).max(100).optional().default(50),
 });
 
 const updateCourseSchema = createCourseSchema.partial();
@@ -80,7 +82,12 @@ router.post("/", requireAuth, validate({ body: createCourseSchema }), async (req
       .select()
       .single();
 
-    if (error) throw badRequest(error.message);
+    if (error) {
+      console.error("[courses.create]", { userId: req.user!.id, code: error.code, message: error.message });
+      if (error.code === "42501") throw forbidden("Only instructors or admins can create courses");
+      throw badRequest(error.message);
+    }
+    console.log("[courses.create] ok", { userId: req.user!.id, courseId: data.id });
     res.status(201).json({ data });
   } catch (err) {
     next(err);
