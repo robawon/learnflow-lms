@@ -1,0 +1,110 @@
+@baseUrl = http://localhost:4000/api/v1
+@token = YOUR_SUPABASE_ACCESS_TOKEN
+@adminToken = YOUR_ADMIN_ACCESS_TOKEN
+
+### Health
+GET {{baseUrl}}/health
+
+### Current User Profile & Status
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### Update Current User Profile
+PATCH {{baseUrl}}/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "full_name": "Alex Morgan",
+  "department": "Computer Science",
+  "bio": "Focused on distributed systems and study science."
+}
+
+### Get My Instructor Application
+GET {{baseUrl}}/me/instructor-application
+Authorization: Bearer {{token}}
+
+### Attach CV PDF to Pending Instructor Application
+PATCH {{baseUrl}}/me/instructor-application/cv
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "cv_path": "00000000-0000-0000-0000-000000000000/1700000000-cv.pdf"
+}
+
+### Reapply After Rejection
+POST {{baseUrl}}/me/instructor-application/reapply
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "institution": "Addis Ababa University",
+  "department": "Software Engineering",
+  "qualifications": "MSc Software Engineering, 4 years lecturing",
+  "bio": "Updated teaching portfolio with sample syllabus.",
+  "reason": "Want to teach introductory algorithms."
+}
+
+### Admin: List Instructor Applications
+GET {{baseUrl}}/admin/instructor-applications?status=pending&page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Admin: Pending Applications Count
+GET {{baseUrl}}/admin/instructor-applications/count
+Authorization: Bearer {{adminToken}}
+
+### Admin: Approve or Reject Instructor Application
+PATCH {{baseUrl}}/admin/instructor-applications/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "decision": "approved",
+  "note": "Verified academic credentials."
+}
+
+### Public Courses (paginated + filtered)
+GET {{baseUrl}}/courses?q=&page=1&pageSize=12&sort=newest
+
+### Instructor Courses
+GET {{baseUrl}}/courses/mine?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Course Details
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000
+
+### Create Course (Active Instructor)
+POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Introduction to TypeScript",
+  "category": "Computer Science",
+  "enrollment": "open"
+}
+
+### Enroll in Course (Active Student)
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/enroll
+Authorization: Bearer {{token}}
+
+### Signed Upload URL
+POST {{baseUrl}}/files/signed-upload
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bucket": "instructor-cvs",
+  "fileName": "curriculum-vitae.pdf"
+}
+
+### Signed Download URL
+POST {{baseUrl}}/files/signed-download
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bucket": "instructor-cvs",
+  "path": "00000000-0000-0000-0000-000000000000/1700000000-cv.pdf"
+}
