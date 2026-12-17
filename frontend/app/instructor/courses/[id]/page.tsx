@@ -162,6 +162,7 @@ export default async function CourseEditor({
 
       {/* Enrolled students and enrollment requests */}
       <EnrollmentPanel courseId={course.id} rows={(enrollments ?? []) as unknown as EnrollmentRow[]} />
+      <Link href={`/instructor/courses/${course.id}/announcements`} className="btn-ghost">Announcements</Link>
     </div>
   );
 }
