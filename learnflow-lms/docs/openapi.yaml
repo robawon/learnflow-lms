@@ -1,0 +1,387 @@
+openapi: 3.0.3
+info:
+  title: LearnFlow LMS API
+  version: 1.0.0
+  description: REST API contract for LearnFlow Learning Management System and Study Planner.
+servers:
+  - url: /api/v1
+    description: Relative proxy path (browser) or BACKEND_URL/api/v1 (server)
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    PaginationMeta:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+    Profile:
+      type: object
+      required: [id, full_name, role, status, requested_role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        email: { type: string, nullable: true }
+        role: { type: string, enum: [student, instructor, admin] }
+        status: { type: string, enum: [active, suspended, pending, rejected] }
+        requested_role: { type: string, enum: [student, instructor] }
+        department: { type: string, nullable: true }
+        study_year: { type: string, nullable: true }
+        bio: { type: string, nullable: true }
+        avatar_url: { type: string, nullable: true }
+        avatar_signed_url: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    InstructorApplication:
+      type: object
+      required: [id, user_id, institution, department, qualifications, bio, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        institution: { type: string }
+        department: { type: string }
+        qualifications: { type: string }
+        bio: { type: string }
+        reason: { type: string, nullable: true }
+        cv_path: { type: string, nullable: true }
+        cv_signed_url: { type: string, nullable: true }
+        status: { type: string, enum: [pending, approved, rejected] }
+        review_note: { type: string, nullable: true }
+        reviewed_by: { type: string, format: uuid, nullable: true }
+        reviewed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+    Course:
+      type: object
+      required: [id, instructor_id, title, kind, enrollment, status]
+      properties:
+        id: { type: string, format: uuid }
+        instructor_id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        kind: { type: string, enum: [theory, problem_solving, programming, writing] }
+        objectives: { type: string, nullable: true }
+        prerequisites: { type: string, nullable: true }
+        enrollment: { type: string, enum: [open, approval, restricted] }
+        status: { type: string, enum: [draft, published, archived] }
+        min_quiz_score: { type: number, nullable: true }
+        created_at: { type: string, format: date-time }
+    Enrollment:
+      type: object
+      required: [id, student_id, course_id, status, enrolled_at]
+      properties:
+        id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, active, withdrawn, completed] }
+        enrolled_at: { type: string, format: date-time }
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200": { description: Service healthy }
+
+  /me:
+    get:
+      summary: Get current user profile, avatar URL, and latest application
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Profile payload }
+        "401": { description: Unauthorized }
+    patch:
+      summary: Update current user's editable profile fields
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name: { type: string }
+                bio: { type: string, nullable: true }
+                department: { type: string, nullable: true }
+                study_year: { type: string, nullable: true }
+                avatar_url: { type: string, nullable: true }
+      responses:
+        "200": { description: Updated profile }
+
+  /me/instructor-application:
+    get:
+      summary: Get current applicant's instructor application and decision history
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Application details and history }
+
+  /me/instructor-application/cv:
+    patch:
+      summary: Attach a CV PDF path to a pending instructor application
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cv_path]
+              properties:
+                cv_path: { type: string }
+      responses:
+        "200": { description: Updated application }
+
+  /me/instructor-application/reapply:
+    post:
+      summary: Submit a new instructor application after rejection
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [institution, department, qualifications, bio]
+              properties:
+                institution: { type: string }
+                department: { type: string }
+                qualifications: { type: string }
+                bio: { type: string }
+                reason: { type: string, nullable: true }
+                cv_path: { type: string, nullable: true }
+      responses:
+        "201": { description: Reapplication submitted }
+
+  /admin/instructor-applications:
+    get:
+      summary: List instructor applications (Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [all, pending, approved, rejected] }
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: pageSize
+          schema: { type: integer }
+      responses:
+        "200": { description: Paginated instructor applications }
+
+  /admin/instructor-applications/count:
+    get:
+      summary: Get count of pending instructor applications (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Pending count }
+
+  /admin/instructor-applications/{id}:
+    get:
+      summary: Get single instructor application detail with signed CV URL (Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Application detail }
+    patch:
+      summary: Atomically approve or reject an instructor application (Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+                note: { type: string, nullable: true }
+      responses:
+        "200": { description: Application reviewed }
+
+  /admin/users:
+    get:
+      summary: List users (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated users }
+
+  /admin/users/{id}/role:
+    patch:
+      summary: Change user role (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Role updated }
+
+  /admin/users/{id}/status:
+    patch:
+      summary: Suspend or reactivate user (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Status updated }
+
+  /admin/courses:
+    get:
+      summary: List all platform courses (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated courses }
+
+  /courses:
+    get:
+      summary: List published courses
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [newest, oldest, title] }
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: pageSize
+          schema: { type: integer }
+      responses:
+        "200": { description: Paginated published courses }
+    post:
+      summary: Create a draft course (Active Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created course }
+
+  /courses/mine:
+    get:
+      summary: List courses owned by current instructor
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated instructor courses }
+
+  /courses/{id}:
+    get:
+      summary: Get course detail with modules, lessons, materials, and viewer enrollment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Course detail }
+    patch:
+      summary: Update course details
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated course }
+
+  /courses/{id}/status:
+    patch:
+      summary: Update course publication status
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated status }
+
+  /courses/{id}/enroll:
+    post:
+      summary: Enroll current active student in course
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Enrollment created }
+    delete:
+      summary: Withdraw current student from course
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Withdrawn }
+
+  /me/enrollments:
+    get:
+      summary: List current student's enrollments
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated enrollments }
+
+  /courses/{id}/enrollments:
+    get:
+      summary: List enrollments for a course (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated course enrollments }
+
+  /enrollments/{id}:
+    patch:
+      summary: Approve or update enrollment status (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated enrollment }
+    delete:
+      summary: Remove enrollment (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Removed }
+
+  /files/signed-upload:
+    post:
+      summary: Generate signed upload URL with server-enforced path
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Signed upload details }
+
+  /files/signed-download:
+    post:
+      summary: Generate signed download URL
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Signed download URL }
+
+  /dashboard/student:
+    get:
+      summary: Student live dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard payload }
+
+  /dashboard/instructor:
+    get:
+      summary: Instructor live dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard payload }
+
+  /dashboard/admin:
+    get:
+      summary: Admin live dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard payload }
