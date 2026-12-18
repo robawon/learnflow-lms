@@ -5,14 +5,20 @@ import { getPaginationRange } from "../utils/pagination";
 export class ProfileRepository {
   // Fetches a single profile by user ID.
   async findById(supabase: SupabaseClient, userId: string): Promise<Profile | null> {
+    const { data, error } = await this.findByIdWithError(supabase, userId);
+    if (error) return null;
+    return data;
+  }
+
+  // Fetches a single profile by user ID while preserving any database error for diagnostics.
+  async findByIdWithError(supabase: SupabaseClient, userId: string) {
     const { data, error } = await supabase
       .from("profiles")
       .select("id, full_name, email, role, status, requested_role, department, study_year, bio, avatar_url, created_at")
       .eq("id", userId)
       .single();
 
-    if (error) return null;
-    return data as Profile;
+    return { data: (data as Profile | null) ?? null, error };
   }
 
   // Updates editable fields on the authenticated user's own profile.

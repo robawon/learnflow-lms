@@ -38,7 +38,7 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
     setLoading(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -48,7 +48,43 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
         return;
       }
 
-      window.location.assign("/dashboard");
+      const accessToken = data.session?.access_token;
+      if (!accessToken) {
+        setErrorMsg("Sign-in did not return a session token. Check your Supabase Auth configuration.");
+        return;
+      }
+
+      // Check backend /api/v1/me before leaving /login so missing backend config or profile rows show an exact error.
+      const meRes = await fetch("/api/v1/me", {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      if (!meRes.ok) {
+        const body = (await meRes.json().catch(() => null)) as { error?: { message?: string } } | null;
+        const detail =
+          body?.error?.message ||
+          `Could not reach the backend API (/api/v1/me returned HTTP ${meRes.status}). Check BACKEND_URL in your frontend environment variables.`;
+        setErrorMsg(detail);
+        return;
+      }
+
+      const meJson = (await meRes.json().catch(() => null)) as {
+        data?: { role?: string; status?: string };
+      } | null;
+      const profile = meJson?.data;
+
+      if (profile?.status === "suspended") {
+        window.location.assign("/suspended");
+      } else if (profile?.status === "pending") {
+        window.location.assign("/pending-approval");
+      } else if (profile?.status === "rejected") {
+        window.location.assign("/rejected");
+      } else if (profile?.role === "admin" || profile?.role === "instructor" || profile?.role === "student") {
+        window.location.assign(`/${profile.role}`);
+      } else {
+        window.location.assign("/dashboard");
+      }
       return;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not sign in. Please try again.");

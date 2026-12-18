@@ -7,7 +7,13 @@ import { badRequest, mapSupabaseError, notFound } from "../utils/errors";
 export class ProfileService {
   // Returns the current authenticated user's profile, signed avatar URL, and latest instructor application if any.
   async getMe(supabase: SupabaseClient, userId: string) {
-    const profile = await profileRepository.findById(supabase, userId);
+    const { data: profile, error } = await profileRepository.findByIdWithError(supabase, userId);
+    if (error) {
+      if (error.code === "PGRST116") {
+        throw notFound("User profile not found in public.profiles for this account");
+      }
+      throw mapSupabaseError(error, "Could not load user profile");
+    }
     if (!profile) {
       throw notFound("User profile not found");
     }

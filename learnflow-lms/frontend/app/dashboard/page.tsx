@@ -6,7 +6,9 @@ import type { Profile } from "@/lib/types";
 // and routes to the right status gate or role portal (/student, /instructor, /admin).
 export default async function DashboardRouter() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
+  }
 
   let profile: Profile;
   try {

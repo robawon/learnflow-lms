@@ -60,10 +60,18 @@ export async function middleware(request: NextRequest) {
   const needsLogin = Boolean(area || isStatusPage || isSharedProtected);
 
   if (needsLogin && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const loginUrl = new URL("/login", request.url);
+    const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+    if (hasAuthCookie) {
+      loginUrl.searchParams.set(
+        "error",
+        "Your session could not be verified on the server. Confirm NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY match your project and sign in again."
+      );
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
-  if (needsLogin && user) {
+  if (needsLogin && user && supabase) {
     const {
       data: { session },
     } = await supabase.auth.getSession();
