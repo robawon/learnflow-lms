@@ -6,7 +6,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "SUPABASE_URL=${SUPABASE_URL:-https://placeholder.supabase.co} SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-placeholder-anon-key} tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

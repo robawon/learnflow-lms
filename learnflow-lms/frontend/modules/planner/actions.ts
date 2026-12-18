@@ -1,258 +1,427 @@
 "use server";
+
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import type { AssessmentKind, CourseKind, StudyMethod, StudyMethodRule } from "@/lib/types";
-import { daysBetween, formText, safeFileName, withFlash } from "@/lib/utils";
-import { suggestMethods } from "./suggester";
+import type { SignedUploadResponse } from "@/lib/api/client";
+import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import type { StudySession } from "@/lib/types";
+import { formText, withFlash } from "@/lib/utils";
 
 // Redirects back to a study session's page with a message or an error.
 function backToSession(sessionId: string, kind: "msg" | "error", message: string): never {
   redirect(withFlash(`/student/planner/sessions/${sessionId}`, kind, message));
 }
 
-// Server action: plans a new study session.
-// The student picks what they are studying (an assignment or a whole course), a time, a length
-// and how confident they feel. If they leave the method on "auto", the planner's rule engine
-// picks the best study method and stores the reason so it can be shown as "Why this method?".
+// Server action: plans a new study session via Express POST /me/study-sessions.
 export async function createSession(formData: FormData) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
 
-  const target = String(formData.get("target") ?? "");        // "a:<assignment id>" or "c:<course id>"
+  const target = String(formData.get("target") ?? "");
   const title = formText(formData, "title");
   const startRaw = formText(formData, "planned_start");
   const minutes = Number(formData.get("planned_minutes") ?? 60);
   const confidence = Number(formData.get("confidence") ?? 3);
   const methodChoice = String(formData.get("method_id") ?? "auto");
   const form = "/student/planner/new";
+
   if (!target || !title || !startRaw || !(minutes > 0)) {
     redirect(withFlash(form, "error", "Choose what you study, a title, a start time and a length"));
   }
-  const plannedStart = new Date(startRaw as string);
 
-  // Works out the course (and the assignment deadline, if any) from the chosen target.
-  let courseId: string;
-  let assignmentId: string | null = null;
-  let dueAt: string | null = null;
-  if (target.startsWith("a:")) {
-    const { data: assignment } = await supabase
-      .from("assignments")
-      .select("id,course_id,due_at")
-      .eq("id", target.slice(2))
-      .single();
-    if (!assignment) redirect(withFlash(form, "error", "Assignment not found"));
-    assignmentId = assignment.id;
-    courseId = assignment.course_id;
-    dueAt = assignment.due_at;
-  } else {
-    courseId = target.slice(2);
-  }
+  let createdId: string | null = null;
+  let errorMsg: string | null = null;
 
-  const { data: course } = await supabase.from("courses").select("kind").eq("id", courseId).single();
-  if (!course) redirect(withFlash(form, "error", "Course not found"));
-
-  // Chooses the study method: the student's own pick, or the planner's suggestion.
-  let methodId: number | null = null;
-  let reason: string | null = null;
-  if (methodChoice === "auto") {
-    const [methods, rules] = await Promise.all([
-      supabase.from("study_methods").select("*"),
-      supabase.from("study_method_rules").select("*"),
-    ]);
-    const best = suggestMethods(
-      {
-        courseKind: course.kind as CourseKind,
-        assessment: (assignmentId ? "assignment" : "none") as AssessmentKind,
-        daysLeft: dueAt ? daysBetween(plannedStart, new Date(dueAt)) : null,
+  try {
+    const created = await serverApiFetch<StudySession>("/me/study-sessions", {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        target,
+        title,
+        planned_start: new Date(startRaw).toISOString(),
+        planned_minutes: minutes,
         confidence,
-        lastQuizScore: null,
-        sessionMinutes: minutes,
-      },
-      (rules.data ?? []) as StudyMethodRule[],
-      (methods.data ?? []) as StudyMethod[]
-    )[0];
-    if (best) {
-      methodId = best.method.id;
-      reason = best.reasons.join(" ");
-    }
-  } else {
-    methodId = Number(methodChoice);
-    reason = "Method chosen by you.";
+        method_id: methodChoice === "auto" ? "auto" : Number(methodChoice),
+      }),
+    });
+    createdId = created.id;
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not plan study session";
   }
 
-  const { data, error } = await supabase
-    .from("study_sessions")
-    .insert({
-      student_id: user.id,
-      course_id: courseId,
-      assignment_id: assignmentId,
-      method_id: methodId,
-      method_reason: reason,
-      title,
-      planned_start: plannedStart.toISOString(),
-      planned_minutes: minutes,
-    })
-    .select("id")
-    .single();
-  if (error) redirect(withFlash(form, "error", error.message));
-
-  redirect(`/student/planner/sessions/${data.id}`);
+  if (errorMsg || !createdId) {
+    redirect(withFlash(form, "error", errorMsg ?? "Could not plan study session"));
+  }
+  redirect(`/student/planner/sessions/${createdId}`);
 }
 
-// Server action: finishes a study session. Saves the minutes actually studied, the outcome
-// (completed or partial), the student's private notes, and an optional 1-5 rating of the method.
+// Server action: finishes a study session via Express POST /study-sessions/:id/finish.
 export async function finishSession(formData: FormData) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
 
   const sessionId = String(formData.get("session_id"));
   const outcome = String(formData.get("outcome")) === "partial" ? "partial" : "completed";
   const actualMinutes = Math.max(0, Math.round(Number(formData.get("actual_minutes") ?? 0)));
-  const rating = Number(formData.get("rating") ?? 0);
+  const ratingRaw = formText(formData, "rating");
+  const rating = ratingRaw ? Number(ratingRaw) : null;
 
-  const { data: session, error } = await supabase
-    .from("study_sessions")
-    .update({ status: outcome, actual_minutes: actualMinutes, notes: formText(formData, "notes") })
-    .eq("id", sessionId)
-    .select("method_id")
-    .single();
-  if (error) backToSession(sessionId, "error", error.message);
-
-  // Saves the method rating (one per session).
-  if (session?.method_id && rating >= 1 && rating <= 5) {
-    await supabase
-      .from("method_feedback")
-      .upsert({ session_id: sessionId, student_id: user.id, method_id: session.method_id, rating }, { onConflict: "session_id" });
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-sessions/${sessionId}/finish`, {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        outcome,
+        actual_minutes: actualMinutes,
+        notes: formText(formData, "notes"),
+        rating: rating && rating >= 1 && rating <= 5 ? rating : null,
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not finish study session";
   }
+
+  if (errorMsg) backToSession(sessionId, "error", errorMsg);
   backToSession(sessionId, "msg", "Session saved. Well done!");
 }
 
-// Server action: marks a planned session as missed.
+// Server action: marks a planned session as missed via Express POST /study-sessions/:id/missed.
 export async function markMissed(formData: FormData) {
-  const supabase = createClient();
-  const { error } = await supabase.from("study_sessions").update({ status: "missed" }).eq("id", String(formData.get("id")));
-  if (error) redirect(withFlash("/student/planner", "error", error.message));
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-sessions/${id}/missed`, {
+      method: "POST",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not mark session as missed";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
   redirect(withFlash("/student/planner", "msg", "Session marked as missed"));
 }
 
-// Server action: reschedules a missed or planned session to a new time.
-// The old session is kept as "rescheduled" and a new planned session is created with the same
-// course, assignment, method and attached materials.
+// Server action: reschedules a missed or planned session via Express POST /study-sessions/:id/reschedule.
 export async function rescheduleSession(formData: FormData) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
 
   const id = String(formData.get("id"));
   const startRaw = formText(formData, "planned_start");
   if (!startRaw) redirect(withFlash("/student/planner", "error", "Pick a new time"));
 
-  const { data: old } = await supabase.from("study_sessions").select("*").eq("id", id).single();
-  if (!old) redirect(withFlash("/student/planner", "error", "Session not found"));
-
-  const { data: created, error } = await supabase
-    .from("study_sessions")
-    .insert({
-      student_id: user.id,
-      course_id: old.course_id,
-      assignment_id: old.assignment_id,
-      method_id: old.method_id,
-      method_reason: old.method_reason,
-      title: old.title,
-      planned_start: new Date(startRaw as string).toISOString(),
-      planned_minutes: old.planned_minutes,
-      rescheduled_from: old.id,
-    })
-    .select("id")
-    .single();
-  if (error) redirect(withFlash("/student/planner", "error", error.message));
-
-  // Copies the attached materials to the new session.
-  const { data: attachments } = await supabase
-    .from("session_materials")
-    .select("material_id,personal_material_id")
-    .eq("session_id", id);
-  if (attachments && attachments.length > 0) {
-    await supabase.from("session_materials").insert(attachments.map((a) => ({ ...a, session_id: created.id })));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-sessions/${id}/reschedule`, {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        planned_start: new Date(startRaw).toISOString(),
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not reschedule session";
   }
 
-  await supabase.from("study_sessions").update({ status: "rescheduled" }).eq("id", id);
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
   redirect(withFlash("/student/planner", "msg", "Session rescheduled"));
 }
 
-// Server action: deletes a study session.
+// Server action: deletes a study session via Express DELETE /study-sessions/:id.
 export async function deleteSession(formData: FormData) {
-  const supabase = createClient();
-  const { error } = await supabase.from("study_sessions").delete().eq("id", String(formData.get("id")));
-  if (error) redirect(withFlash("/student/planner", "error", error.message));
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-sessions/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not delete session";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
   redirect(withFlash("/student/planner", "msg", "Session deleted"));
 }
 
-// Server action: uploads the student's own material (notes, slides, a PDF) before or during a session.
-// The file is stored privately under the student's id and attached to the session.
+// Server action: uploads a personal material via signed URL and registers it on Express POST /me/personal-materials.
 export async function uploadPersonalMaterial(formData: FormData) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
 
   const sessionId = String(formData.get("session_id"));
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) backToSession(sessionId, "error", "Choose a file to upload");
 
-  const { data: session } = await supabase.from("study_sessions").select("course_id").eq("id", sessionId).single();
+  let errorMsg: string | null = null;
+  try {
+    const signed = await serverApiFetch<SignedUploadResponse>("/files/signed-upload", {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        bucket: "personal-materials",
+        fileName: file.name,
+      }),
+    });
 
-  const path = `${user.id}/${Date.now()}-${safeFileName(file!.name)}`;
-  const upload = await supabase.storage
-    .from("personal-materials")
-    .upload(path, file!, { contentType: file!.type || undefined });
-  if (upload.error) backToSession(sessionId, "error", upload.error.message);
+    const bytes = await file.arrayBuffer();
+    const putRes = await fetch(signed.signedUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+      },
+      body: bytes,
+    });
 
-  const { data: material, error } = await supabase
-    .from("personal_materials")
-    .insert({
-      student_id: user.id,
-      course_id: session?.course_id ?? null,
-      title: formText(formData, "title") ?? file!.name,
-      file_path: path,
-      file_type: file!.type || null,
-    })
-    .select("id")
-    .single();
-  if (error) backToSession(sessionId, "error", error.message);
+    if (!putRes.ok) {
+      throw new Error(`File upload failed (${putRes.status})`);
+    }
 
-  const link = await supabase
-    .from("session_materials")
-    .insert({ session_id: sessionId, personal_material_id: material!.id });
-  if (link.error) backToSession(sessionId, "error", link.error.message);
+    await serverApiFetch("/me/personal-materials", {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        session_id: sessionId,
+        title: formText(formData, "title") ?? file.name,
+        file_path: signed.path,
+        file_type: file.type || null,
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not upload personal material";
+  }
+
+  if (errorMsg) backToSession(sessionId, "error", errorMsg);
   backToSession(sessionId, "msg", "Material added to this session");
 }
 
-// Server action: attaches one of the course's own materials to a study session.
+// Server action: attaches an existing course material to a session via Express POST /study-sessions/:id/materials.
 export async function attachCourseMaterial(formData: FormData) {
-  const supabase = createClient();
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
   const sessionId = String(formData.get("session_id"));
-  const { error } = await supabase
-    .from("session_materials")
-    .insert({ session_id: sessionId, material_id: String(formData.get("material_id")) });
-  if (error) backToSession(sessionId, "error", error.message);
+  const materialId = String(formData.get("material_id"));
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-sessions/${sessionId}/materials`, {
+      method: "POST",
+      token,
+      body: JSON.stringify({ material_id: materialId }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not attach course material";
+  }
+
+  if (errorMsg) backToSession(sessionId, "error", errorMsg);
   backToSession(sessionId, "msg", "Material attached");
 }
 
-// Server action: removes an attached material from a session (the file itself is kept).
+// Server action: detaches a material from a session via Express DELETE /session-materials/:id.
 export async function detachMaterial(formData: FormData) {
-  const supabase = createClient();
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
   const sessionId = String(formData.get("session_id"));
-  const { error } = await supabase.from("session_materials").delete().eq("id", String(formData.get("id")));
-  if (error) backToSession(sessionId, "error", error.message);
+  const id = String(formData.get("id"));
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/session-materials/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not detach material";
+  }
+
+  if (errorMsg) backToSession(sessionId, "error", errorMsg);
   backToSession(sessionId, "msg", "Material removed from this session");
 }
+
+// Server action: creates a personal study task via Express POST /me/study-tasks.
+export async function createStudyTask(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const title = formText(formData, "title");
+  if (!title) redirect(withFlash("/student/planner", "error", "Task title is required"));
+
+  const dueRaw = formText(formData, "due_at");
+  const estRaw = formText(formData, "est_minutes");
+  const priority = String(formData.get("priority") ?? "medium");
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch("/me/study-tasks", {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        title,
+        due_at: dueRaw ? new Date(dueRaw).toISOString() : null,
+        priority: ["low", "medium", "high"].includes(priority) ? priority : "medium",
+        est_minutes: estRaw ? Number(estRaw) : null,
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not create study task";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect(withFlash("/student/planner", "msg", "Study task added"));
+}
+
+// Server action: toggles a study task between pending and completed via Express PATCH /study-tasks/:id.
+export async function toggleStudyTask(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  const nextStatus = String(formData.get("status")) === "completed" ? "pending" : "completed";
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-tasks/${id}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify({ status: nextStatus }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not update task";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect("/student/planner");
+}
+
+// Server action: deletes a study task via Express DELETE /study-tasks/:id.
+export async function deleteStudyTask(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-tasks/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not delete task";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect("/student/planner");
+}
+
+// Server action: updates the student's study goals and preferences via Express PUT /me/planner-preferences.
+export async function savePlannerPreferences(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const dailyGoal = Number(formData.get("daily_goal_min") ?? 120);
+  const weeklyGoal = Number(formData.get("weekly_goal_min") ?? 600);
+  const remindMinutes = Number(formData.get("remind_minutes") ?? 15);
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch("/me/planner-preferences", {
+      method: "PUT",
+      token,
+      body: JSON.stringify({
+        daily_goal_min: dailyGoal,
+        weekly_goal_min: weeklyGoal,
+        remind_minutes: remindMinutes,
+        streaks_enabled: true,
+        prefers_group: formData.get("prefers_group") === "on",
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not save study goals";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect(withFlash("/student/planner", "msg", "Study goals updated"));
+}
+
+// Server action: adds a weekly study availability slot via Express POST /me/study-availability.
+export async function addStudyAvailability(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const weekday = Number(formData.get("weekday") ?? 1);
+  const startTime = formText(formData, "start_time");
+  const endTime = formText(formData, "end_time");
+
+  if (!startTime || !endTime) {
+    redirect(withFlash("/student/planner", "error", "Start and end time are required"));
+  }
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch("/me/study-availability", {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        weekday,
+        start_time: startTime,
+        end_time: endTime,
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not add study window";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect(withFlash("/student/planner", "msg", "Study availability window added"));
+}
+
+// Server action: removes a weekly study availability slot via Express DELETE /study-availability/:id.
+export async function deleteStudyAvailability(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-availability/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not delete study window";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect("/student/planner");
+}
+
+// Server action: deletes a personal uploaded note via Express DELETE /personal-materials/:id.
+export async function deletePersonalMaterial(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/personal-materials/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not delete note";
+  }
+
+  if (errorMsg) redirect(withFlash("/student/planner", "error", errorMsg));
+  redirect(withFlash("/student/planner", "msg", "Personal note deleted"));
+}
+

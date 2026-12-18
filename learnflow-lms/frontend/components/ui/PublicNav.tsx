@@ -45,6 +45,12 @@ export default async function PublicNav() {
           >
             Explore Courses
           </Link>
+          <Link
+            href="/verify"
+            className="hidden lg:inline-flex rounded-full px-3.5 py-1.5 text-sm font-medium text-muted hover:text-main transition"
+          >
+            Verify Certificate
+          </Link>
 
           <ThemeToggle />
 

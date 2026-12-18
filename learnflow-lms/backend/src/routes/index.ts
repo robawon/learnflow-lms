@@ -7,6 +7,12 @@ import plannerRoutes from "./planner";
 import adminRoutes from "./admin";
 import filesRoutes from "./files";
 import dashboardRoutes from "./dashboard";
+import announcementsRoutes from "./announcements";
+import notificationsRoutes from "./notifications";
+import quizzesRoutes from "./quizzes";
+import discussionsRoutes from "./discussions";
+import studyGroupsRoutes from "./studyGroups";
+import certificatesRoutes from "./certificates";
 
 const router = Router();
 
@@ -20,6 +26,12 @@ router.use("/me", meRoutes);
 router.use("/courses", coursesRoutes);
 router.use("/", enrollmentsRoutes);
 router.use("/", assignmentsRoutes);
+router.use("/", announcementsRoutes);
+router.use("/", notificationsRoutes);
+router.use("/", quizzesRoutes);
+router.use("/", discussionsRoutes);
+router.use("/", studyGroupsRoutes);
+router.use("/", certificatesRoutes);
 router.use("/", plannerRoutes);
 router.use("/admin", adminRoutes);
 router.use("/files", filesRoutes);

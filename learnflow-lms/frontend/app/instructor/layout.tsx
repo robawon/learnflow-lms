@@ -3,12 +3,17 @@ import AppShell from "@/components/ui/AppShell";
 import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 import type { Profile } from "@/lib/types";
 
-// Layout for every page under /instructor: fetches instructor profile from the Express backend.
+// Layout for every page under /instructor: fetches instructor profile and unread notification count from Express.
 export default async function InstructorLayout({ children }: { children: React.ReactNode }) {
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const profile = await serverApiFetch<Profile>("/me", { token });
+  const [profile, notifRes] = await Promise.all([
+    serverApiFetch<Profile>("/me", { token }),
+    serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
+      unread: 0,
+    })),
+  ]);
 
   return (
     <AppShell
@@ -18,6 +23,7 @@ export default async function InstructorLayout({ children }: { children: React.R
       links={[
         { href: "/instructor", label: "My courses", exact: true },
         { href: "/instructor/courses/new", label: "New course" },
+        { href: "/notifications", label: "Notifications", badge: notifRes.unread },
       ]}
     >
       {children}

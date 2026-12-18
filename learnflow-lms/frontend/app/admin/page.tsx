@@ -9,22 +9,36 @@ import { formatDay } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
 import { setUserRole, setUserStatus } from "@/modules/lms/actions/admin";
 
-// Admin user management: loads users from Express /admin/users with inline role and status controls.
+// Admin user management: loads users from Express /admin/users with search, filters, pagination, and role/status controls.
 export default async function AdminUsers({
   searchParams,
 }: {
-  searchParams: { msg?: string; error?: string };
+  searchParams: { msg?: string; error?: string; q?: string; role?: string; status?: string; page?: string };
 }) {
   const token = await getServerAccessToken();
+  const page = Math.max(1, Number(searchParams.page ?? "1") || 1);
+  const q = searchParams.q?.trim() ?? "";
+  const role = searchParams.role?.trim() ?? "";
+  const status = searchParams.status?.trim() ?? "";
+
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: "20",
+  });
+  if (q) params.set("q", q);
+  if (role) params.set("role", role);
+  if (status) params.set("status", status);
+
   const [me, usersRes, pendingCount] = await Promise.all([
     serverApiFetch<Profile>("/me", { token }),
-    serverApiFetchPaginated<Profile>("/admin/users?page=1&pageSize=100", { token }),
+    serverApiFetchPaginated<Profile>(`/admin/users?${params.toString()}`, { token }),
     serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
       pending: 0,
     })),
   ]);
 
   const users = usersRes.data;
+  const meta = usersRes.meta;
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -46,10 +60,46 @@ export default async function AdminUsers({
 
       <AdminLiveCards />
 
+      <form className="card grid gap-3 sm:grid-cols-12 items-end">
+        <label className="sm:col-span-5 text-xs font-semibold uppercase tracking-wider text-muted">
+          Search
+          <input
+            name="q"
+            defaultValue={q}
+            placeholder="Name or email..."
+            className="input mt-1 text-sm"
+          />
+        </label>
+        <label className="sm:col-span-3 text-xs font-semibold uppercase tracking-wider text-muted">
+          Role
+          <select name="role" defaultValue={role} className="input mt-1 text-sm">
+            <option value="">All roles</option>
+            <option value="student">Student</option>
+            <option value="instructor">Instructor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label>
+        <label className="sm:col-span-2 text-xs font-semibold uppercase tracking-wider text-muted">
+          Status
+          <select name="status" defaultValue={status} className="input mt-1 text-sm">
+            <option value="">All</option>
+            <option value="active">Active</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </label>
+        <div className="sm:col-span-2 flex gap-2">
+          <button type="submit" className="btn w-full text-sm">
+            Filter
+          </button>
+        </div>
+      </form>
+
       <div className="rounded-3xl border border-border bg-surface shadow-sm overflow-hidden">
         <div className="p-5 border-b border-border bg-surface-2/40 flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-            Total Registered Users ({usersRes.meta.total})
+            Matching Accounts ({meta.total})
           </p>
         </div>
 
@@ -147,8 +197,47 @@ export default async function AdminUsers({
               </div>
             );
           })}
+          {users.length === 0 && (
+            <p className="p-6 text-sm text-muted">No users match your search criteria.</p>
+          )}
         </div>
       </div>
+
+      {meta.totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm text-muted">
+          <span>
+            Page {meta.page} of {meta.totalPages}
+          </span>
+          <div className="flex gap-2">
+            {meta.page > 1 && (
+              <Link
+                href={`/admin?${new URLSearchParams({
+                  ...(q ? { q } : {}),
+                  ...(role ? { role } : {}),
+                  ...(status ? { status } : {}),
+                  page: String(meta.page - 1),
+                }).toString()}`}
+                className="btn-ghost text-xs"
+              >
+                &larr; Previous
+              </Link>
+            )}
+            {meta.page < meta.totalPages && (
+              <Link
+                href={`/admin?${new URLSearchParams({
+                  ...(q ? { q } : {}),
+                  ...(role ? { role } : {}),
+                  ...(status ? { status } : {}),
+                  page: String(meta.page + 1),
+                }).toString()}`}
+                className="btn-ghost text-xs"
+              >
+                Next &rarr;
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

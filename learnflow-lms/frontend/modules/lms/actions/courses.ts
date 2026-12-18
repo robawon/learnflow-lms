@@ -101,6 +101,26 @@ export async function setCourseStatus(formData: FormData) {
   back(id, "msg", `Course is now ${status}`);
 }
 
+// Server action: deletes a course via Express DELETE /courses/:id and returns to the instructor portal.
+export async function deleteCourse(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const id = String(formData.get("id"));
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/courses/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not delete course";
+  }
+
+  if (errorMsg) back(id, "error", errorMsg);
+  redirect(withFlash("/instructor", "msg", "Course deleted"));
+}
+
 // Server action: adds a module at the end of a course via Express POST /courses/:id/modules.
 export async function addModule(formData: FormData) {
   const token = await getServerAccessToken();
@@ -123,6 +143,31 @@ export async function addModule(formData: FormData) {
 
   if (errorMsg) back(courseId, "error", errorMsg);
   back(courseId, "msg", "Module added");
+}
+
+// Server action: updates a module's title or position via Express PATCH /courses/modules/:id.
+export async function updateModule(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const courseId = String(formData.get("course_id"));
+  const moduleId = String(formData.get("id"));
+  const title = formText(formData, "title");
+  if (!title) back(courseId, "error", "Module title is required");
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/courses/modules/${moduleId}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify({ title }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not update module";
+  }
+
+  if (errorMsg) back(courseId, "error", errorMsg);
+  back(courseId, "msg", "Module updated");
 }
 
 // Server action: deletes a module via Express DELETE /courses/modules/:id.
@@ -162,7 +207,11 @@ export async function addLesson(formData: FormData) {
     await serverApiFetch(`/courses/modules/${moduleId}/lessons`, {
       method: "POST",
       token,
-      body: JSON.stringify({ title, content: formText(formData, "content") }),
+      body: JSON.stringify({
+        title,
+        content: formText(formData, "content"),
+        required: formData.get("required") !== "off",
+      }),
     });
   } catch (err) {
     errorMsg = err instanceof Error ? err.message : "Could not add lesson";
@@ -170,6 +219,35 @@ export async function addLesson(formData: FormData) {
 
   if (errorMsg) back(courseId, "error", errorMsg);
   back(courseId, "msg", "Lesson added");
+}
+
+// Server action: updates a lesson's title, content, and required flag via Express PATCH /courses/lessons/:id.
+export async function updateLesson(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const courseId = String(formData.get("course_id"));
+  const lessonId = String(formData.get("id"));
+  const title = formText(formData, "title");
+  if (!title) back(courseId, "error", "Lesson title is required");
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/courses/lessons/${lessonId}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify({
+        title,
+        content: formText(formData, "content"),
+        required: formData.get("required") === "on",
+      }),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not update lesson";
+  }
+
+  if (errorMsg) back(courseId, "error", errorMsg);
+  back(courseId, "msg", "Lesson updated");
 }
 
 // Server action: deletes a lesson via Express DELETE /courses/lessons/:id.

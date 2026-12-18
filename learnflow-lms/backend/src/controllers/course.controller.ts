@@ -70,11 +70,31 @@ export async function updateCourseStatus(req: AuthenticatedRequest, res: Respons
   }
 }
 
+// Controller: deletes a course owned by the instructor or an admin.
+export async function deleteCourse(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    await courseService.deleteCourse(req.supabase!, String(req.params.id));
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Controller: adds a module to a course.
 export async function addModule(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const data = await courseService.addModule(req.supabase!, String(req.params.id), req.body.title, req.body.position);
     res.status(201).json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: updates a module's title or position.
+export async function updateModule(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await courseService.updateModule(req.supabase!, String(req.params.id), req.body);
+    res.json({ data });
   } catch (err) {
     next(err);
   }
@@ -100,11 +120,31 @@ export async function addLesson(req: AuthenticatedRequest, res: Response, next: 
   }
 }
 
+// Controller: updates a lesson's title, content, position, or required flag.
+export async function updateLesson(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await courseService.updateLesson(req.supabase!, String(req.params.id), req.body);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Controller: deletes a lesson.
 export async function deleteLesson(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     await courseService.deleteLesson(req.supabase!, String(req.params.id));
     res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: returns the aggregated gradebook for a course.
+export async function getCourseGradebook(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await courseService.getCourseGradebook(req.supabase!, String(req.params.id));
+    res.json({ data });
   } catch (err) {
     next(err);
   }

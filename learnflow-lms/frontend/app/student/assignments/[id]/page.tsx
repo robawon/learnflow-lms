@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Flash from "@/components/ui/Flash";
 import GlowButton from "@/components/ui/GlowButton";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { createClient } from "@/lib/supabase/server";
+import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import type { AssignmentDetail } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
-import type { Assignment, Submission } from "@/lib/types";
 import { submitAssignment } from "@/modules/lms/actions/assignments";
 
-// Student view of one assignment: instructions, due date, timeline, drag & drop submission zone
+// Student view of one assignment: fetches assignment detail and submission history from Express API.
 export default async function StudentAssignment({
   params,
   searchParams,
@@ -16,35 +16,17 @@ export default async function StudentAssignment({
   params: { id: string };
   searchParams: { msg?: string; error?: string };
 }) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
 
-  const { data } = await supabase
-    .from("assignments")
-    .select("*, courses(title)")
-    .eq("id", params.id)
-    .single();
+  let assignment: AssignmentDetail;
+  try {
+    assignment = await serverApiFetch<AssignmentDetail>(`/assignments/${params.id}`, { token });
+  } catch {
+    notFound();
+  }
 
-  if (!data) notFound();
-  const assignment = data as unknown as Assignment & { courses: { title: string } | null };
-
-  const { data: subData } = await supabase
-    .from("submissions")
-    .select("*")
-    .eq("assignment_id", params.id)
-    .eq("student_id", user!.id)
-    .order("submitted_at", { ascending: false });
-
-  const submissions = await Promise.all(
-    ((subData ?? []) as Submission[]).map(async (s) => {
-      if (!s.file_path) return { ...s, url: null as string | null };
-      const { data: signed } = await supabase.storage.from("submissions").createSignedUrl(s.file_path, 3600);
-      return { ...s, url: signed?.signedUrl ?? null };
-    })
-  );
-
+  const submissions = assignment.my_submissions ?? [];
   const canSubmit = submissions.length === 0 || !!assignment.allow_resubmit;
   const overdue = new Date(assignment.due_at) < new Date();
 
@@ -60,11 +42,9 @@ export default async function StudentAssignment({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-primary">
-            {assignment.courses?.title}
+            {assignment.courses?.title ?? "Course"}
           </p>
-          <h1 className="font-serif text-3xl font-bold text-main mt-1">
-            {assignment.title}
-          </h1>
+          <h1 className="font-serif text-3xl font-bold text-main mt-1">{assignment.title}</h1>
           <p className="text-sm text-muted mt-1.5 flex items-center gap-2">
             <span>Due {formatDateTime(assignment.due_at)}</span>
             <span>&middot;</span>
@@ -99,9 +79,7 @@ export default async function StudentAssignment({
             <h2 className="font-serif text-xl font-bold text-main">
               {submissions.length ? "Submit a Revised Version" : "Submit Your Work"}
             </h2>
-            <p className="text-xs text-muted mt-1">
-              Provide written answers or attach documents.
-            </p>
+            <p className="text-xs text-muted mt-1">Provide written answers or attach documents.</p>
           </div>
 
           <input type="hidden" name="assignment_id" value={assignment.id} />
@@ -118,18 +96,12 @@ export default async function StudentAssignment({
             />
           </div>
 
-          {/* Drag and Drop Styled File Upload Container */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">
               Attach files (PDF, ZIP, DOCX)
             </label>
             <div className="relative rounded-2xl border-2 border-dashed border-border p-6 text-center transition hover:border-primary/50 bg-surface-2/40">
-              <svg className="mx-auto h-10 w-10 text-muted/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-              <p className="mt-2 text-sm text-main font-medium">
-                Choose file or drag and drop here
-              </p>
+              <p className="text-sm text-main font-medium">Choose file to upload</p>
               <p className="text-xs text-muted mt-1">Up to 25MB supported</p>
               <input
                 name="file"

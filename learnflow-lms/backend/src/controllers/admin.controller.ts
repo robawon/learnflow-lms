@@ -50,3 +50,14 @@ export async function listCoursesAdmin(req: AuthenticatedRequest, res: Response,
     next(err);
   }
 }
+
+// Controller (Admin): lists reported discussion posts across the platform for moderation.
+export async function listReportedPostsAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
+    const result = await adminService.listReportedPosts(req.supabase!, { page, pageSize });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}

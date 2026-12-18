@@ -29,12 +29,16 @@ export const moduleSchema = z.object({
   position: z.coerce.number().int().min(0).optional(),
 });
 
+export const updateModuleSchema = moduleSchema.partial();
+
 export const lessonSchema = z.object({
   title: z.string().trim().min(1).max(200),
   content: z.string().optional().nullable(),
   position: z.coerce.number().int().min(0).optional(),
   required: z.boolean().default(true),
 });
+
+export const updateLessonSchema = lessonSchema.partial();
 
 export const createMaterialSchema = z.object({
   module_id: z.string().uuid().optional().nullable(),

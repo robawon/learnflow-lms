@@ -12,6 +12,7 @@ import {
 } from "../schemas/admin.schema";
 import {
   listCoursesAdmin,
+  listReportedPostsAdmin,
   listUsersAdmin,
   setUserRoleAdmin,
   setUserStatusAdmin,
@@ -43,8 +44,9 @@ router.patch(
   setUserStatusAdmin
 );
 
-// Course oversight
+// Course oversight & content moderation
 router.get("/courses", validate({ query: paginationQuerySchema }), listCoursesAdmin);
+router.get("/reported-posts", validate({ query: paginationQuerySchema }), listReportedPostsAdmin);
 
 // Instructor applications queue & atomic review
 router.get(

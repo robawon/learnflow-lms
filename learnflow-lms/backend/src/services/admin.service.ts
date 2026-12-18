@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AccountStatus, UserRole } from "../types/models";
 import { profileRepository } from "../repositories/profile.repository";
 import { courseRepository } from "../repositories/course.repository";
+import { discussionRepository } from "../repositories/discussion.repository";
 import { badRequest, mapSupabaseError } from "../utils/errors";
 import { buildPaginationMeta } from "../utils/pagination";
 
@@ -56,6 +57,19 @@ export class AdminService {
     const { data, count, error } = await courseRepository.listAllForAdmin(supabase, params);
     if (error) {
       throw mapSupabaseError(error, "Could not list courses");
+    }
+    const items = data ?? [];
+    return {
+      data: items,
+      meta: buildPaginationMeta(params.page, params.pageSize, count ?? items.length),
+    };
+  }
+
+  // Lists flagged/reported discussion posts across the platform for moderation.
+  async listReportedPosts(supabase: SupabaseClient, params: { page: number; pageSize: number }) {
+    const { data, count, error } = await discussionRepository.listReported(supabase, params);
+    if (error) {
+      throw mapSupabaseError(error, "Could not list reported posts");
     }
     const items = data ?? [];
     return {

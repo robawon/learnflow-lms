@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Flash from "@/components/ui/Flash";
 import PageHeader from "@/components/ui/PageHeader";
 import GlowButton from "@/components/ui/GlowButton";
 import GlowCard from "@/components/ui/GlowCard";
@@ -8,7 +9,11 @@ import { getServerAccessToken, serverApiFetchPaginated } from "@/lib/api/server"
 import type { Course } from "@/lib/types";
 
 // Instructor dashboard: loads owned courses from Express GET /api/v1/courses/mine.
-export default async function InstructorHome() {
+export default async function InstructorHome({
+  searchParams,
+}: {
+  searchParams?: { msg?: string; error?: string };
+}) {
   const token = await getServerAccessToken();
   const { data: courses } = await serverApiFetchPaginated<Course>("/courses/mine?page=1&pageSize=50", { token });
 
@@ -25,6 +30,8 @@ export default async function InstructorHome() {
           </Link>
         }
       />
+
+      <Flash msg={searchParams?.msg} error={searchParams?.error} />
 
       {/* Live Teaching Overview */}
       <InstructorLiveCards />

@@ -270,6 +270,7 @@ export default function Home() {
           <p>© {new Date().getFullYear()} LearnFlow Learning Management & Study Planner. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <Link href="/courses" className="hover:text-main">Courses</Link>
+            <Link href="/verify" className="hover:text-main">Verify Certificate</Link>
             <Link href="/login" className="hover:text-main">Sign In</Link>
             <Link href="/register" className="hover:text-main">Register</Link>
           </div>

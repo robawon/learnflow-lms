@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Flash from "@/components/ui/Flash";
 import StatusBadge from "@/components/ui/StatusBadge";
 import GlowButton from "@/components/ui/GlowButton";
-import { createClient } from "@/lib/supabase/server";
+import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import type { StudySessionDetail } from "@/lib/types";
 import { formatDateTime, isEmbeddable } from "@/lib/utils";
 import {
   attachCourseMaterial,
@@ -14,27 +15,7 @@ import {
 } from "@/modules/planner/actions";
 import SessionTimer from "@/modules/planner/components/SessionTimer";
 
-interface SessionDetail {
-  id: string;
-  title: string;
-  planned_start: string;
-  planned_minutes: number;
-  status: string;
-  actual_minutes: number | null;
-  notes: string | null;
-  method_reason: string | null;
-  courses: { title: string } | null;
-  study_methods: { name: string; description: string; steps: string[] } | null;
-}
-
-interface AttachmentRow {
-  id: string;
-  materials: { title: string; file_path: string; file_type: string | null } | null;
-  personal_materials: { title: string; file_path: string; file_type: string | null } | null;
-}
-
-// The study session room: Circular animated timer, material viewer side-by-side on large screens,
-// method instructions, notes, and celebratory completion flow
+// The study session room powered by Express GET /study-sessions/:id (returns pre-signed material URLs).
 export default async function SessionPage({
   params,
   searchParams,
@@ -42,53 +23,24 @@ export default async function SessionPage({
   params: { id: string };
   searchParams: { msg?: string; error?: string; view?: string };
 }) {
-  const supabase = createClient();
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
 
-  const { data } = await supabase
-    .from("study_sessions")
-    .select("id,title,planned_start,planned_minutes,status,actual_minutes,notes,method_reason,course_id,courses(title),study_methods(name,description,steps)")
-    .eq("id", params.id)
-    .single();
+  let session: StudySessionDetail;
+  try {
+    session = await serverApiFetch<StudySessionDetail>(`/study-sessions/${params.id}`, {
+      token,
+    });
+  } catch {
+    notFound();
+  }
 
-  if (!data) notFound();
-  const session = data as unknown as SessionDetail & { course_id: string | null };
-
-  const { data: attachData } = await supabase
-    .from("session_materials")
-    .select("id,materials(title,file_path,file_type),personal_materials(title,file_path,file_type)")
-    .eq("session_id", params.id);
-
-  const attachments = await Promise.all(
-    ((attachData ?? []) as unknown as AttachmentRow[]).map(async (a) => {
-      const file = a.materials ?? a.personal_materials;
-      const bucket = a.materials ? "course-materials" : "personal-materials";
-      const signed = file ? await supabase.storage.from(bucket).createSignedUrl(file.file_path, 3600) : null;
-      return {
-        id: a.id,
-        title: file?.title ?? "File",
-        kind: a.materials ? "Course material" : "My upload",
-        fileType: file?.file_type ?? null,
-        path: file?.file_path ?? "",
-        url: signed?.data?.signedUrl ?? null,
-      };
-    })
-  );
+  const attachments = session.attachments ?? [];
+  const available = session.available_course_materials ?? [];
 
   const viewing =
     attachments.find((a) => a.id === searchParams.view) ??
-    attachments.find((a) => a.url && isEmbeddable(a.fileType, a.path));
-
-  const { data: courseMaterials } = session.course_id
-    ? await supabase.from("materials").select("id,title").eq("course_id", session.course_id)
-    : { data: [] as { id: string; title: string }[] };
-
-  const { data: attachedRows } = await supabase
-    .from("session_materials")
-    .select("material_id")
-    .eq("session_id", params.id);
-
-  const attachedMaterialIds = new Set((attachedRows ?? []).map((r) => r.material_id).filter(Boolean));
-  const available = (courseMaterials ?? []).filter((m) => !attachedMaterialIds.has(m.id));
+    attachments.find((a) => a.url && isEmbeddable(a.file_type, a.file_path));
 
   const open = session.status === "planned" || session.status === "in_progress";
 
@@ -122,14 +74,13 @@ export default async function SessionPage({
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         {/* Left Column: Timer & Method Instructions */}
         <div className="lg:col-span-6 space-y-6">
-          {/* Active Timer Card */}
           {open ? (
             <form action={finishSession} className="card space-y-5 border-primary/30">
               <h2 className="font-serif text-xl font-bold text-main text-center">
                 Focus Session Timer
               </h2>
               <input type="hidden" name="session_id" value={session.id} />
-              
+
               <SessionTimer plannedMinutes={session.planned_minutes} />
 
               <div className="border-t border-border pt-4 space-y-4">
@@ -176,7 +127,7 @@ export default async function SessionPage({
 
                 <div className="pt-2">
                   <GlowButton variant="traffic" size="lg" className="w-full">
-                    <span>Finish & Record Session</span>
+                    <span>Finish &amp; Record Session</span>
                     <span aria-hidden="true">&rarr;</span>
                   </GlowButton>
                 </div>
@@ -189,7 +140,8 @@ export default async function SessionPage({
                 <span>Session Completed</span>
               </div>
               <p className="text-sm text-main">
-                Completed <strong>{session.actual_minutes ?? session.planned_minutes}</strong> of {session.planned_minutes} minutes planned.
+                Completed <strong>{session.actual_minutes ?? session.planned_minutes}</strong> of{" "}
+                {session.planned_minutes} minutes planned.
               </p>
               {session.notes && (
                 <div className="rounded-xl bg-surface p-4 text-sm text-muted whitespace-pre-wrap border border-border">
@@ -237,7 +189,7 @@ export default async function SessionPage({
                     <p className="text-[11px] text-muted">{a.kind}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    {a.url && isEmbeddable(a.fileType, a.path) && (
+                    {a.url && isEmbeddable(a.file_type, a.file_path) && (
                       <Link
                         href={`/student/planner/sessions/${session.id}?view=${a.id}`}
                         className="font-semibold text-xs text-primary hover:underline"
@@ -279,7 +231,7 @@ export default async function SessionPage({
                 <p className="text-xs font-bold uppercase tracking-wider text-muted">
                   Viewing: {viewing.title}
                 </p>
-                {viewing.fileType?.startsWith("image/") ? (
+                {viewing.file_type?.startsWith("image/") ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={viewing.url}
