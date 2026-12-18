@@ -1,9 +1,13 @@
 import { createApp } from "./app";
 import { env } from "./config/env";
 
-// Starts the Express HTTP server on the configured port.
+// Creates and exports the Express app; only binds a local port outside Vercel serverless.
 const app = createApp();
 
-app.listen(env.PORT, () => {
-  console.log(`LearnFlow backend listening on http://localhost:${env.PORT}/api/v1`);
-});
+if (!process.env.VERCEL) {
+  app.listen(env.PORT, () => {
+    console.log(`LearnFlow backend listening on http://localhost:${env.PORT}/api/v1`);
+  });
+}
+
+export default app;

@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
@@ -81,11 +81,22 @@ function shutdown(signal: string) {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-// Ensure frontend/backend dependencies are present before spawning.
-if (!fs.existsSync(tsxBin) || !fs.existsSync(nextBin)) {
-  console.error("[LearnFlow] Missing dependencies in learnflow-lms/backend or learnflow-lms/frontend.");
-  process.exit(1);
+// Installs subproject dependencies automatically if missing (e.g. after snapshot restore).
+function ensureSubprojectDeps(dir: string, binPath: string, label: string) {
+  if (fs.existsSync(binPath)) return;
+  console.log(`[LearnFlow] Installing dependencies for ${label}...`);
+  const result = spawnSync("npm", ["install", "--no-audit", "--no-fund"], {
+    cwd: dir,
+    stdio: "inherit",
+  });
+  if (result.status !== 0 || !fs.existsSync(binPath)) {
+    console.error(`[LearnFlow] Failed to install dependencies in ${label}.`);
+    process.exit(result.status ?? 1);
+  }
 }
+
+ensureSubprojectDeps(backendDir, tsxBin, "learnflow-lms/backend");
+ensureSubprojectDeps(frontendDir, nextBin, "learnflow-lms/frontend");
 
 const backendProc = spawn(tsxBin, ["src/server.ts"], {
   cwd: backendDir,

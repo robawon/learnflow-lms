@@ -8,7 +8,8 @@
     "build": "npm --prefix learnflow-lms/backend run build && NODE_ENV=production NEXT_DIST_DIR=.next-build NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-https://placeholder.supabase.co} NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY:-placeholder-anon-key} BACKEND_URL=${BACKEND_URL:-http://127.0.0.1:4000} npm --prefix learnflow-lms/frontend run build",
     "start": "tsx server.ts",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit && npm --prefix learnflow-lms/backend run typecheck"
+    "lint": "tsc --noEmit && npm --prefix learnflow-lms/backend run typecheck",
+    "postinstall": "npm --prefix learnflow-lms/backend install --no-audit --no-fund && npm --prefix learnflow-lms/frontend install --no-audit --no-fund"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
