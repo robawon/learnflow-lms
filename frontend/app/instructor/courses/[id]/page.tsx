@@ -1,24 +1,27 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import CourseAnnouncementsPanel from "@/components/lms/CourseAnnouncementsPanel";
 import CourseFields from "@/components/lms/CourseFields";
 import EnrollmentPanel, { type EnrollmentRow } from "@/components/lms/EnrollmentPanel";
 import Flash from "@/components/ui/Flash";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { createClient } from "@/lib/supabase/server";
-import type { Course, CourseModule, Material } from "@/lib/types";
+import { getServerAccessToken, serverApiFetch, serverApiFetchPaginated } from "@/lib/api/server";
+import type { Announcement, CourseDetail } from "@/lib/types";
 import {
   addLesson,
   addModule,
+  deleteCourse,
   deleteLesson,
   deleteMaterial,
   deleteModule,
   setCourseStatus,
   updateCourse,
+  updateLesson,
+  updateModule,
   uploadMaterial,
 } from "@/modules/lms/actions/courses";
 
-// Course editor page. The instructor can edit the course details, publish or archive it,
-// build modules and lessons, upload learning materials, manage assignments and students.
+// Course editor page: manages details, modules/lessons (create, inline edit, delete), materials, announcements, and enrollments.
 export default async function CourseEditor({
   params,
   searchParams,
@@ -26,46 +29,50 @@ export default async function CourseEditor({
   params: { id: string };
   searchParams: { msg?: string; error?: string };
 }) {
-  const supabase = createClient();
+  const token = await getServerAccessToken();
 
-  // Loads the course with its modules, lessons and materials in one query.
-  const { data } = await supabase
-    .from("courses")
-    .select("*, course_modules(*, lessons(*)), materials(*)")
-    .eq("id", params.id)
-    .single();
-  if (!data) notFound();
+  let course: CourseDetail;
+  try {
+    course = await serverApiFetch<CourseDetail>(`/courses/${params.id}`, { token });
+  } catch {
+    notFound();
+  }
 
-  const course = data as Course & { course_modules: CourseModule[]; materials: Material[] };
+  const [enrollmentsRes, announcementsRes] = await Promise.all([
+    serverApiFetchPaginated<EnrollmentRow>(`/courses/${params.id}/enrollments?page=1&pageSize=100`, {
+      token,
+    }).catch(() => ({ data: [] as EnrollmentRow[] })),
+    serverApiFetchPaginated<Announcement>(`/courses/${params.id}/announcements?page=1&pageSize=20`, {
+      token,
+    }).catch(() => ({ data: [] as Announcement[] })),
+  ]);
 
-  // Sorts modules and lessons by their position.
-  const modules = [...course.course_modules].sort((a, b) => a.position - b.position);
-  modules.forEach((m) => m.lessons.sort((a, b) => a.position - b.position));
-
-  // Loads the course's enrollments with each student's name.
-  const { data: enrollments } = await supabase
-    .from("enrollments")
-    .select("id,status,profiles(full_name)")
-    .eq("course_id", params.id);
-
-  // Creates a temporary download link (valid for 1 hour) for each uploaded material.
-  const materials = await Promise.all(
-    course.materials.map(async (m) => {
-      const { data: signed } = await supabase.storage.from("course-materials").createSignedUrl(m.file_path, 3600);
-      return { ...m, url: signed?.signedUrl ?? null };
-    })
-  );
+  const modules = [...(course.course_modules ?? [])];
+  const materials = course.materials ?? [];
 
   return (
     <div className="space-y-8">
-      {/* Header: title, status and status buttons */}
+      {/* Header: title, status and quick links */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{course.title}</h1>
-          <div className="mt-1"><StatusBadge status={course.status} /></div>
+          <h1 className="text-2xl font-semibold text-main">{course.title}</h1>
+          <div className="mt-1">
+            <StatusBadge status={course.status} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/instructor/courses/${course.id}/assignments`} className="btn-ghost">Assignments</Link>
+          <Link href={`/instructor/courses/${course.id}/assignments`} className="btn-ghost">
+            Assignments
+          </Link>
+          <Link href={`/instructor/courses/${course.id}/quizzes`} className="btn-ghost">
+            Quizzes
+          </Link>
+          <Link href={`/instructor/courses/${course.id}/discussions`} className="btn-ghost">
+            Discussions
+          </Link>
+          <Link href={`/instructor/courses/${course.id}/gradebook`} className="btn-ghost">
+            Gradebook
+          </Link>
           {(["draft", "published", "archived"] as const)
             .filter((s) => s !== course.status)
             .map((s) => (
@@ -84,7 +91,7 @@ export default async function CourseEditor({
 
       {/* Course details */}
       <form action={updateCourse} className="card space-y-4">
-        <h2 className="font-semibold">Course details</h2>
+        <h2 className="font-semibold text-main">Course details</h2>
         <input type="hidden" name="id" value={course.id} />
         <CourseFields course={course} />
         <button className="btn">Save details</button>
@@ -92,31 +99,81 @@ export default async function CourseEditor({
 
       {/* Modules and lessons */}
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Modules and lessons</h2>
+        <h2 className="text-lg font-semibold text-main">Modules and lessons</h2>
         {modules.map((m) => (
           <div key={m.id} className="card space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-medium">{m.title}</h3>
-              <form action={deleteModule}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-medium text-main">{m.title}</h3>
+              <div className="flex items-center gap-2">
+                <form action={deleteModule}>
+                  <input type="hidden" name="id" value={m.id} />
+                  <input type="hidden" name="course_id" value={course.id} />
+                  <button className="btn-danger">Delete module</button>
+                </form>
+              </div>
+            </div>
+
+            <details className="rounded-lg border border-border/60 bg-surface-2/50 px-3 py-2">
+              <summary className="cursor-pointer text-xs font-semibold text-primary">
+                Rename module
+              </summary>
+              <form action={updateModule} className="mt-2 flex flex-wrap gap-2">
                 <input type="hidden" name="id" value={m.id} />
                 <input type="hidden" name="course_id" value={course.id} />
-                <button className="btn-danger">Delete module</button>
+                <input name="title" defaultValue={m.title} required className="input flex-1" />
+                <button className="btn-ghost text-xs">Save title</button>
               </form>
-            </div>
-            <ul className="space-y-1 text-sm">
+            </details>
+
+            <ul className="space-y-2 text-sm">
               {m.lessons.map((l) => (
-                <li key={l.id} className="flex items-center justify-between rounded-lg bg-water-50 px-3 py-2">
-                  <span>{l.title}</span>
-                  <form action={deleteLesson}>
-                    <input type="hidden" name="id" value={l.id} />
-                    <input type="hidden" name="course_id" value={course.id} />
-                    <button className="btn-danger">Delete</button>
-                  </form>
+                <li key={l.id} className="rounded-lg bg-surface-2 px-3 py-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-medium text-main">{l.title}</span>
+                      {l.required === false && (
+                        <span className="ml-2 text-xs text-muted">(Optional)</span>
+                      )}
+                    </div>
+                    <form action={deleteLesson}>
+                      <input type="hidden" name="id" value={l.id} />
+                      <input type="hidden" name="course_id" value={course.id} />
+                      <button className="btn-danger">Delete</button>
+                    </form>
+                  </div>
+
+                  <details className="text-xs">
+                    <summary className="cursor-pointer font-semibold text-primary">
+                      Edit lesson
+                    </summary>
+                    <form action={updateLesson} className="mt-2 space-y-2 pt-1">
+                      <input type="hidden" name="id" value={l.id} />
+                      <input type="hidden" name="course_id" value={course.id} />
+                      <input name="title" defaultValue={l.title} required className="input" />
+                      <textarea
+                        name="content"
+                        rows={3}
+                        defaultValue={l.content ?? ""}
+                        placeholder="Lesson content"
+                        className="input"
+                      />
+                      <label className="flex items-center gap-2 text-xs text-muted">
+                        <input
+                          type="checkbox"
+                          name="required"
+                          defaultChecked={l.required !== false}
+                        />
+                        Required for completion
+                      </label>
+                      <button className="btn-ghost text-xs">Save lesson</button>
+                    </form>
+                  </details>
                 </li>
               ))}
-              {m.lessons.length === 0 && <li className="text-slate-500">No lessons yet.</li>}
+              {m.lessons.length === 0 && <li className="text-muted">No lessons yet.</li>}
             </ul>
-            <form action={addLesson} className="space-y-2 border-t border-water-100 pt-3">
+
+            <form action={addLesson} className="space-y-2 border-t border-border pt-3">
               <input type="hidden" name="module_id" value={m.id} />
               <input type="hidden" name="course_id" value={course.id} />
               <input name="title" placeholder="New lesson title" required className="input" />
@@ -134,11 +191,22 @@ export default async function CourseEditor({
 
       {/* Learning materials */}
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Learning materials</h2>
+        <h2 className="text-lg font-semibold text-main">Learning materials</h2>
         <ul className="space-y-2 text-sm">
           {materials.map((m) => (
             <li key={m.id} className="card flex items-center justify-between py-3">
-              {m.url ? <a href={m.url} className="font-medium text-water-700" target="_blank">{m.title}</a> : <span>{m.title}</span>}
+              {m.url ? (
+                <a
+                  href={m.url}
+                  className="font-medium text-primary hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {m.title}
+                </a>
+              ) : (
+                <span>{m.title}</span>
+              )}
               <form action={deleteMaterial}>
                 <input type="hidden" name="id" value={m.id} />
                 <input type="hidden" name="course_id" value={course.id} />
@@ -146,23 +214,49 @@ export default async function CourseEditor({
               </form>
             </li>
           ))}
-          {materials.length === 0 && <li className="text-slate-500">No materials uploaded yet.</li>}
+          {materials.length === 0 && <li className="text-muted">No materials uploaded yet.</li>}
         </ul>
         <form action={uploadMaterial} className="card space-y-2">
           <input type="hidden" name="course_id" value={course.id} />
           <input name="title" placeholder="Title (optional)" className="input" />
           <select name="module_id" className="input" defaultValue="">
             <option value="">Not tied to a module</option>
-            {modules.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+            {modules.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.title}
+              </option>
+            ))}
           </select>
           <input name="file" type="file" required className="text-sm" />
           <button className="btn">Upload material</button>
         </form>
       </section>
 
+      {/* Course Announcements */}
+      <CourseAnnouncementsPanel courseId={course.id} announcements={announcementsRes.data} />
+
       {/* Enrolled students and enrollment requests */}
-      <EnrollmentPanel courseId={course.id} rows={(enrollments ?? []) as unknown as EnrollmentRow[]} />
-      <Link href={`/instructor/courses/${course.id}/announcements`} className="btn-ghost">Announcements</Link>
+      <EnrollmentPanel courseId={course.id} rows={enrollmentsRes.data} />
+
+      {/* Danger zone for draft/archived courses */}
+      <section className="card flex flex-wrap items-center justify-between gap-4 border-danger/30 bg-danger-subtle/20">
+        <div>
+          <h2 className="font-semibold text-main">Delete course</h2>
+          <p className="text-xs text-muted">
+            {course.status === "published"
+              ? "Move this course to draft or archived before deleting it."
+              : "Permanently deletes this course and all its modules, lessons, and uploaded materials."}
+          </p>
+        </div>
+        {course.status !== "published" && (
+          <form action={deleteCourse}>
+            <input type="hidden" name="id" value={course.id} />
+            <button type="submit" className="btn-danger">
+              Delete course
+            </button>
+          </form>
+        )}
+      </section>
     </div>
   );
 }
