@@ -49,27 +49,36 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
       }
 
       const accessToken = data.session?.access_token;
-      const refreshToken = data.session?.refresh_token;
-      if (!accessToken || !refreshToken) {
-        setErrorMsg("Sign-in did not return session tokens. Check your Supabase Auth configuration.");
+      if (!accessToken) {
+        setErrorMsg("Sign-in did not return a session token. Check your Supabase Auth configuration.");
         return;
       }
 
-      // Sync the session into HTTP cookies on the server so middleware and Server Components immediately recognize the user.
-      const sessionRes = await fetch("/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken }),
-      });
+      // Save the verified compact access token in an HTTP-only cookie so middleware and Server Components see it immediately.
+      let serverSessionSaved = false;
+      try {
+        const sessionRes = await fetch("/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ access_token: accessToken }),
+        });
 
-      if (!sessionRes.ok) {
-        const body = (await sessionRes.json().catch(() => null)) as { error?: { message?: string } } | null;
-        setErrorMsg(
-          body?.error?.message ||
-            `Could not save session cookies (/auth/session returned HTTP ${sessionRes.status}).`
-        );
-        return;
+        if (sessionRes.ok) {
+          serverSessionSaved = true;
+        } else if (!document.cookie.includes("sb-")) {
+          const body = (await sessionRes.json().catch(() => null)) as { error?: { message?: string } } | null;
+          setErrorMsg(
+            body?.error?.message ||
+              `Could not save session cookies (/auth/session returned HTTP ${sessionRes.status}).`
+          );
+          return;
+        }
+      } catch {
+        if (!document.cookie.includes("sb-")) {
+          setErrorMsg("Could not reach /auth/session and no browser login cookie was saved.");
+          return;
+        }
       }
 
       // Check backend /api/v1/me before leaving /login so missing backend config or profile rows show an exact error.
@@ -92,7 +101,7 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
       } | null;
       const profile = meJson?.data;
 
-      if (!document.cookie.includes("sb-")) {
+      if (!serverSessionSaved && !document.cookie.includes("sb-")) {
         setErrorMsg(
           "Sign-in succeeded, but your browser blocked saving the login cookie. Open this site in its own tab and allow cookies."
         );

@@ -47,7 +47,21 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const { response, user, supabase } = await updateSession(request);
+  const { response, user: ssrUser, supabase } = await updateSession(request);
+  let user = ssrUser;
+  let fallbackToken: string | null = null;
+
+  // Support the compact HTTP-only access token cookie used in iframe/proxy environments.
+  if (!user && supabase) {
+    const cookieToken = request.cookies.get("lf_access_token")?.value;
+    if (cookieToken) {
+      const { data } = await supabase.auth.getUser(cookieToken);
+      if (data.user) {
+        user = data.user;
+        fallbackToken = cookieToken;
+      }
+    }
+  }
 
   const area = Object.keys(AREAS).find((p) => path === p || path.startsWith(p + "/"));
   const isStatusPage = STATUS_PATHS.some((p) => path === p || path.startsWith(p + "/"));
@@ -61,11 +75,13 @@ export async function middleware(request: NextRequest) {
 
   if (needsLogin && !user) {
     const loginUrl = new URL("/login", request.url);
-    const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+    const hasAuthCookie = request.cookies
+      .getAll()
+      .some((c) => c.name.startsWith("sb-") || c.name === "lf_access_token");
     if (hasAuthCookie) {
       loginUrl.searchParams.set(
         "error",
-        "Your session could not be verified on the server. Confirm NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY match your project and sign in again."
+        "Your session could not be verified on the server. Please sign in again."
       );
     }
     return NextResponse.redirect(loginUrl);
@@ -76,7 +92,8 @@ export async function middleware(request: NextRequest) {
       data: { session },
     } = await supabase.auth.getSession();
 
-    const profile = session?.access_token ? await fetchProfileFromBackend(session.access_token) : null;
+    const activeToken = session?.access_token ?? fallbackToken;
+    const profile = activeToken ? await fetchProfileFromBackend(activeToken) : null;
 
     if (!profile) {
       return response;

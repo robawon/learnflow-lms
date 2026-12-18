@@ -1,14 +1,18 @@
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import type { PaginationMeta } from "@/lib/types";
 import { apiFetch, apiFetchPaginated } from "./client";
 
-// Retrieves the current Supabase session access token on the server (if signed in).
+// Retrieves the current Supabase session access token on the server (falling back to the compact HTTP-only cookie).
 export async function getServerAccessToken(): Promise<string | null> {
   const supabase = createClient();
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  return session?.access_token ?? null;
+  if (session?.access_token) {
+    return session.access_token;
+  }
+  return cookies().get("lf_access_token")?.value ?? null;
 }
 
 // Server-side API fetch helper that forwards the user's Supabase Bearer token to BACKEND_URL.
