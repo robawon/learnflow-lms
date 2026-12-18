@@ -6,7 +6,9 @@ import type { Profile } from "@/lib/types";
 // Layout for every page under /admin: fetches admin profile, pending applications count, and unread notifications count.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Admin session cookie was not received by the server. Please sign in again."));
+  }
 
   const [profile, countRes, notifRes] = await Promise.all([
     serverApiFetch<Profile>("/me", { token }),

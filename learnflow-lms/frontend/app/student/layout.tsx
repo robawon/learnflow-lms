@@ -6,7 +6,9 @@ import type { Profile } from "@/lib/types";
 // Layout for every page under /student: fetches student profile and unread notification count from Express.
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Student session cookie was not received by the server. Please sign in again."));
+  }
 
   const [profile, notifRes] = await Promise.all([
     serverApiFetch<Profile>("/me", { token }),

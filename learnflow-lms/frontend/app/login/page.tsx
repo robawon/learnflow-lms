@@ -49,8 +49,26 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
       }
 
       const accessToken = data.session?.access_token;
-      if (!accessToken) {
-        setErrorMsg("Sign-in did not return a session token. Check your Supabase Auth configuration.");
+      const refreshToken = data.session?.refresh_token;
+      if (!accessToken || !refreshToken) {
+        setErrorMsg("Sign-in did not return session tokens. Check your Supabase Auth configuration.");
+        return;
+      }
+
+      // Sync the session into HTTP cookies on the server so middleware and Server Components immediately recognize the user.
+      const sessionRes = await fetch("/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken }),
+      });
+
+      if (!sessionRes.ok) {
+        const body = (await sessionRes.json().catch(() => null)) as { error?: { message?: string } } | null;
+        setErrorMsg(
+          body?.error?.message ||
+            `Could not save session cookies (/auth/session returned HTTP ${sessionRes.status}).`
+        );
         return;
       }
 
@@ -73,6 +91,13 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
         data?: { role?: string; status?: string };
       } | null;
       const profile = meJson?.data;
+
+      if (!document.cookie.includes("sb-")) {
+        setErrorMsg(
+          "Sign-in succeeded, but your browser blocked saving the login cookie. Open this site in its own tab and allow cookies."
+        );
+        return;
+      }
 
       if (profile?.status === "suspended") {
         window.location.assign("/suspended");
