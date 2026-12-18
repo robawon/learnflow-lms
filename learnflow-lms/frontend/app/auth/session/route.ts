@@ -52,11 +52,9 @@ export async function POST(request: NextRequest) {
 
     const isSecure =
       request.headers.get("x-forwarded-proto") === "https" || request.url.startsWith("https://");
-    const isCrossSite =
-      request.headers.get("sec-fetch-site") === "cross-site" ||
-      request.headers.get("sec-fetch-dest") === "iframe";
 
     // Keep only the compact access token in a single cookie (~1 KB) so reverse proxies never return 502.
+    // On HTTPS, SameSite=None; Secure; Partitioned ensures the cookie survives cross-site iframe navigations.
     const response = NextResponse.json({
       data: { userId: data.user.id },
     });
@@ -65,7 +63,8 @@ export async function POST(request: NextRequest) {
       path: "/",
       httpOnly: true,
       secure: isSecure,
-      sameSite: isSecure && isCrossSite ? "none" : "lax",
+      sameSite: isSecure ? "none" : "lax",
+      ...(isSecure ? { partitioned: true } : {}),
       maxAge: 60 * 60,
     });
 

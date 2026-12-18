@@ -9,16 +9,14 @@ export async function POST(request: NextRequest) {
 
   const isSecure =
     request.headers.get("x-forwarded-proto") === "https" || request.url.startsWith("https://");
-  const isCrossSite =
-    request.headers.get("sec-fetch-site") === "cross-site" ||
-    request.headers.get("sec-fetch-dest") === "iframe";
 
   const response = NextResponse.redirect(new URL("/login", request.url), { status: 302 });
   response.cookies.set("lf_access_token", "", {
     path: "/",
     httpOnly: true,
     secure: isSecure,
-    sameSite: isSecure && isCrossSite ? "none" : "lax",
+    sameSite: isSecure ? "none" : "lax",
+    ...(isSecure ? { partitioned: true } : {}),
     maxAge: 0,
   });
 
