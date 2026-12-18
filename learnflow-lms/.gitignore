@@ -1,0 +1,9 @@
+node_modules
+.next
+.next-build
+dist
+*.tsbuildinfo
+.env*
+!.env.example
+next-env.d.ts
+/backend/dist/

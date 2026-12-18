@@ -1,0 +1,30 @@
+import { createClient } from "@/lib/supabase/server";
+import type { PaginationMeta } from "@/lib/types";
+import { apiFetch, apiFetchPaginated } from "./client";
+
+// Retrieves the current Supabase session access token on the server (if signed in).
+export async function getServerAccessToken(): Promise<string | null> {
+  const supabase = createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
+
+// Server-side API fetch helper that forwards the user's Supabase Bearer token to BACKEND_URL.
+export async function serverApiFetch<T>(
+  path: string,
+  options: RequestInit & { token?: string | null } = {}
+): Promise<T> {
+  const token = options.token !== undefined ? options.token : await getServerAccessToken();
+  return apiFetch<T>(path, { ...options, token });
+}
+
+// Server-side paginated API fetch helper forwarding the user's Supabase Bearer token.
+export async function serverApiFetchPaginated<T, M = PaginationMeta>(
+  path: string,
+  options: RequestInit & { token?: string | null } = {}
+): Promise<{ data: T[]; meta: M }> {
+  const token = options.token !== undefined ? options.token : await getServerAccessToken();
+  return apiFetchPaginated<T, M>(path, { ...options, token });
+}
