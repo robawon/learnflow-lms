@@ -51,7 +51,12 @@ export async function middleware(request: NextRequest) {
 
   const area = Object.keys(AREAS).find((p) => path === p || path.startsWith(p + "/"));
   const isStatusPage = STATUS_PATHS.some((p) => path === p || path.startsWith(p + "/"));
-  const isSharedProtected = path === "/dashboard" || path === "/profile" || path.startsWith("/profile/");
+  const isSharedProtected =
+    path === "/dashboard" ||
+    path === "/profile" ||
+    path.startsWith("/profile/") ||
+    path === "/notifications" ||
+    path.startsWith("/notifications/");
   const needsLogin = Boolean(area || isStatusPage || isSharedProtected);
 
   if (needsLogin && !user) {

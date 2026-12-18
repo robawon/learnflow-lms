@@ -3,15 +3,18 @@ import AppShell from "@/components/ui/AppShell";
 import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 import type { Profile } from "@/lib/types";
 
-// Layout for every page under /admin: fetches admin profile and pending instructor application count from the backend.
+// Layout for every page under /admin: fetches admin profile, pending applications count, and unread notifications count.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const [profile, countRes] = await Promise.all([
+  const [profile, countRes, notifRes] = await Promise.all([
     serverApiFetch<Profile>("/me", { token }),
     serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
       pending: 0,
+    })),
+    serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
+      unread: 0,
     })),
   ]);
 
@@ -28,6 +31,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           badge: countRes.pending,
         },
         { href: "/admin/courses", label: "Courses" },
+        { href: "/admin/moderation", label: "Moderation" },
+        { href: "/notifications", label: "Notifications", badge: notifRes.unread },
       ]}
     >
       {children}

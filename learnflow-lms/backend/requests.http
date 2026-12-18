@@ -108,3 +108,129 @@ Content-Type: application/json
   "bucket": "instructor-cvs",
   "path": "00000000-0000-0000-0000-000000000000/1700000000-cv.pdf"
 }
+
+### Update Lesson
+PATCH {{baseUrl}}/courses/lessons/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Updated Lesson Title",
+  "required": true
+}
+
+### Course Gradebook
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/gradebook
+Authorization: Bearer {{token}}
+
+### Student My Assignments & Grades
+GET {{baseUrl}}/me/assignments?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Student Grades Transcript
+GET {{baseUrl}}/me/grades
+Authorization: Bearer {{token}}
+
+### Course Announcements
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/announcements?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Post Course Announcement
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/announcements
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Midterm Exam Reminder",
+  "body": "Review Modules 1 through 3 before Friday."
+}
+
+### Notifications Inbox
+GET {{baseUrl}}/me/notifications?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Unread Notification Count
+GET {{baseUrl}}/me/notifications/count
+Authorization: Bearer {{token}}
+
+### List Course Quizzes
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/quizzes?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Start Quiz Attempt
+POST {{baseUrl}}/quizzes/00000000-0000-0000-0000-000000000000/attempts
+Authorization: Bearer {{token}}
+
+### List Course Discussions
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/discussions?page=1&pageSize=30
+Authorization: Bearer {{token}}
+
+### List Study Groups
+GET {{baseUrl}}/study-groups?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Issue Course Certificate (Student)
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/certificate
+Authorization: Bearer {{token}}
+
+### Verify Certificate Code (Public)
+GET {{baseUrl}}/certificates/verify/LF-ABC123DEF4
+
+### List Study Methods
+GET {{baseUrl}}/study-methods?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Suggest Study Methods
+POST {{baseUrl}}/suggest
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "courseKind": "problem_solving",
+  "assessment": "midterm",
+  "daysLeft": 4,
+  "confidence": 2,
+  "lastQuizScore": 65,
+  "sessionMinutes": 60
+}
+
+### List My Study Sessions
+GET {{baseUrl}}/me/study-sessions?page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### Create Study Session
+POST {{baseUrl}}/me/study-sessions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Practice Recursion Problems",
+  "planned_start": "2026-12-20T18:00:00Z",
+  "planned_minutes": 60,
+  "confidence": 3,
+  "method_id": "auto"
+}
+
+### Study Tasks & Preferences
+GET {{baseUrl}}/me/study-tasks?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+GET {{baseUrl}}/me/planner-preferences
+Authorization: Bearer {{token}}
+
+### Study Availability Windows
+GET {{baseUrl}}/me/study-availability?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+POST {{baseUrl}}/me/study-availability
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "weekday": 1,
+  "start_time": "18:00",
+  "end_time": "20:00"
+}
+
+
+

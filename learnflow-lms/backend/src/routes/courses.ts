@@ -11,21 +11,27 @@ import {
   listCoursesQuerySchema,
   moduleSchema,
   updateCourseSchema,
+  updateLessonSchema,
+  updateModuleSchema,
 } from "../schemas/course.schema";
 import {
   addLesson,
   addModule,
   createCourse,
   createMaterial,
+  deleteCourse,
   deleteLesson,
   deleteMaterial,
   deleteModule,
   getCourseDetail,
+  getCourseGradebook,
   listMaterials,
   listMyInstructorCourses,
   listPublishedCourses,
   updateCourse,
   updateCourseStatus,
+  updateLesson,
+  updateModule,
 } from "../controllers/course.controller";
 
 const router = Router();
@@ -66,6 +72,14 @@ router.patch(
   validate({ params: idParamSchema, body: courseStatusSchema }),
   updateCourseStatus
 );
+router.delete(
+  "/:id",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema }),
+  deleteCourse
+);
 
 // Modules and lessons
 router.post(
@@ -75,6 +89,14 @@ router.post(
   writeRateLimiter,
   validate({ params: idParamSchema, body: moduleSchema }),
   addModule
+);
+router.patch(
+  "/modules/:id",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: updateModuleSchema }),
+  updateModule
 );
 router.delete(
   "/modules/:id",
@@ -92,6 +114,14 @@ router.post(
   validate({ params: idParamSchema, body: lessonSchema }),
   addLesson
 );
+router.patch(
+  "/lessons/:id",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: updateLessonSchema }),
+  updateLesson
+);
 router.delete(
   "/lessons/:id",
   requireAuth,
@@ -99,6 +129,15 @@ router.delete(
   writeRateLimiter,
   validate({ params: idParamSchema }),
   deleteLesson
+);
+
+// Course gradebook
+router.get(
+  "/:id/gradebook",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  validate({ params: idParamSchema }),
+  getCourseGradebook
 );
 
 // Course materials

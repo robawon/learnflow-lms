@@ -1,7 +1,7 @@
 // Optional email notification hook stub for future email delivery integration.
 // Currently logs only non-sensitive metadata in development; email sending will be wired later.
 export async function triggerEmailHook(event: {
-  type: "instructor_application" | "instructor_approved" | "instructor_rejected";
+  type: "instructor_application" | "instructor_approved" | "instructor_rejected" | "submission_graded";
   recipientUserId: string;
   subject: string;
 }) {

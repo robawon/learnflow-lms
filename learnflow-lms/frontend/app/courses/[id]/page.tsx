@@ -110,6 +110,43 @@ export default async function CourseDetails({
                 </p>
               </section>
             )}
+
+            {/* Course Syllabus Outline */}
+            <section className="card space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-xl font-bold text-main">Course Curriculum</h2>
+                <span className="text-xs text-muted">
+                  {moduleCount} modules &middot; {lessonCount} lessons
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {(course.course_modules ?? []).map((mod, idx) => (
+                  <div key={mod.id} className="rounded-xl border border-border bg-surface-2/50 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-semibold text-main">
+                        Module {idx + 1}: {mod.title}
+                      </h3>
+                      <span className="text-xs text-muted">{mod.lessons?.length ?? 0} lessons</span>
+                    </div>
+                    {mod.lessons && mod.lessons.length > 0 && (
+                      <ul className="space-y-1.5 pl-2 border-l-2 border-border text-xs text-muted">
+                        {mod.lessons.map((l) => (
+                          <li key={l.id} className="flex items-center justify-between gap-2 pl-2">
+                            <span className="text-main">{l.title}</span>
+                            {l.required === false && <span className="text-[11px] text-muted">Optional</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+
+                {moduleCount === 0 && (
+                  <p className="text-sm text-muted">Syllabus modules will be posted by the instructor soon.</p>
+                )}
+              </div>
+            </section>
           </div>
 
           {/* Sticky Enrollment Card Sidebar */}
