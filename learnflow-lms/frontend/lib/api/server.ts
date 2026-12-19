@@ -5,12 +5,16 @@ import { apiFetch, apiFetchPaginated } from "./client";
 
 // Retrieves the current Supabase session access token on the server (falling back to the compact HTTP-only cookie).
 export async function getServerAccessToken(): Promise<string | null> {
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  if (session?.access_token) {
-    return session.access_token;
+  try {
+    const supabase = createClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      return session.access_token;
+    }
+  } catch {
+    // Fall through to the compact HTTP-only cookie when SSR Supabase client cannot read the session.
   }
   return cookies().get("lf_access_token")?.value ?? null;
 }

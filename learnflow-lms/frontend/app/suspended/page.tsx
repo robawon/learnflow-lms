@@ -7,9 +7,18 @@ import type { Profile } from "@/lib/types";
 // Suspended account gate page: informs suspended users to contact an administrator.
 export default async function SuspendedPage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
+  }
 
-  const profile = await serverApiFetch<Profile>("/me", { token });
+  let profile: Profile;
+  try {
+    profile = await serverApiFetch<Profile>("/me", { token });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not load your profile from the backend API.";
+    redirect(`/login?error=${encodeURIComponent(message)}`);
+  }
+
   if (profile.status === "active") redirect("/dashboard");
   if (profile.status === "pending") redirect("/pending-approval");
   if (profile.status === "rejected") redirect("/rejected");

@@ -158,17 +158,29 @@ export default function RegisterPage({ searchParams }: { searchParams: { error?:
 
       // If email confirmation is OFF, Supabase issues a session immediately.
       if (data.session) {
+        const accessToken = data.session.access_token;
+        try {
+          await fetch("/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ access_token: accessToken }),
+          });
+        } catch {
+          // Proceed when browser cookie storage is already active.
+        }
+
         if (requestedRole === "instructor") {
           if (cvFile) {
             try {
               const uploaded = await uploadViaSignedUrl({
                 bucket: "instructor-cvs",
                 file: cvFile,
-                token: data.session.access_token,
+                token: accessToken,
               });
               await apiFetch("/me/instructor-application/cv", {
                 method: "PATCH",
-                token: data.session.access_token,
+                token: accessToken,
                 body: JSON.stringify({ cv_path: uploaded.path }),
               });
             } catch (uploadErr) {
@@ -176,13 +188,11 @@ export default function RegisterPage({ searchParams }: { searchParams: { error?:
               console.warn("Deferred CV upload:", uploadErr);
             }
           }
-          router.push("/pending-approval");
-          router.refresh();
+          window.location.assign("/pending-approval");
           return;
         }
 
-        router.push("/dashboard");
-        router.refresh();
+        window.location.assign("/dashboard");
         return;
       }
 

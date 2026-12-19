@@ -10,15 +10,30 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/login?error=" + encodeURIComponent("Admin session cookie was not received by the server. Please sign in again."));
   }
 
-  const [profile, countRes, notifRes] = await Promise.all([
-    serverApiFetch<Profile>("/me", { token }),
-    serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
-      pending: 0,
-    })),
-    serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
-      unread: 0,
-    })),
-  ]);
+  let profile: Profile;
+  let countRes = { pending: 0 };
+  let notifRes = { unread: 0 };
+  try {
+    const [fetchedProfile, fetchedCount, fetchedNotif] = await Promise.all([
+      serverApiFetch<Profile>("/me", { token }),
+      serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
+        pending: 0,
+      })),
+      serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
+        unread: 0,
+      })),
+    ]);
+    profile = fetchedProfile;
+    countRes = fetchedCount;
+    notifRes = fetchedNotif;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not load your admin profile.";
+    redirect(`/login?error=${encodeURIComponent(message)}`);
+  }
+
+  if (profile.status === "suspended") redirect("/suspended");
+  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "rejected") redirect("/rejected");
 
   return (
     <AppShell

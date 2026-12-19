@@ -149,7 +149,18 @@ async function warmPublicRoutes() {
 
   for (const route of routes.slice(1)) {
     if (shuttingDown) return;
-    await fetch(`http://127.0.0.1:3000${route}`).catch(() => null);
+    try {
+      const res = await fetch(`http://127.0.0.1:3000${route}`);
+      if (res.ok) {
+        const html = await res.text();
+        const chunkMatches = html.match(/\/_next\/static\/[^"\\]+/g) ?? [];
+        for (const chunk of Array.from(new Set(chunkMatches))) {
+          await fetch(`http://127.0.0.1:3000${chunk}`).catch(() => null);
+        }
+      }
+    } catch {
+      // Non-fatal warmup failure; Next.js will compile on demand.
+    }
   }
 }
 
