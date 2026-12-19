@@ -1,18 +1,28 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import ProfileEditor from "@/components/lms/ProfileEditor";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
-import type { Profile } from "@/lib/types";
+import { getOrEnsureServerProfile, getServerAccessToken } from "@/lib/api/server";
 
 // Profile page: lets authenticated active users manage their details, avatar, and password.
 export default async function ProfilePage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
+  }
 
-  const profile = await serverApiFetch<Profile>("/me", { token });
-  if (profile.status === "pending") redirect("/pending-approval");
+  const profileResult = await getOrEnsureServerProfile(token);
+  if (profileResult.missing) {
+    return <ProfileSetupState autoAttempt={false} initialMessage={profileResult.error} />;
+  }
+  if (!profileResult.profile) {
+    redirect(`/login?error=${encodeURIComponent(profileResult.error ?? "Could not load your profile.")}`);
+  }
+  const profile = profileResult.profile;
+
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "rejected") redirect("/rejected");
   if (profile.status === "suspended") redirect("/suspended");
 

@@ -2,11 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import AuthCard from "@/components/ui/AuthCard";
 import Flash from "@/components/ui/Flash";
 import GlowButton from "@/components/ui/GlowButton";
+import PendingApprovalModal from "@/components/ui/PendingApprovalModal";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
 import { createClient } from "@/lib/supabase/client";
+import type { Profile } from "@/lib/types";
+
+const WAITING_FOR_APPROVAL_MSG =
+  "Waiting for admin's approval. Your instructor account is currently under review, and you will be able to sign in once an administrator approves it.";
 
 // Checks whether a real Supabase project URL is configured.
 function isSupabaseConfigured(): boolean {
@@ -15,20 +20,69 @@ function isSupabaseConfigured(): boolean {
 }
 
 // Login page: split screen with students hero on left and credentials card on right.
-export default function LoginPage({ searchParams }: { searchParams: { msg?: string; error?: string } }) {
-  const router = useRouter();
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: { msg?: string; error?: string; status?: string };
+}) {
+  const isInitialPending = searchParams.status === "pending";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(searchParams.error ?? "");
+  const [pendingNotice, setPendingNotice] = useState(isInitialPending ? WAITING_FOR_APPROVAL_MSG : "");
+  const [pendingModalOpen, setPendingModalOpen] = useState(isInitialPending);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [missingProfileToken, setMissingProfileToken] = useState<string | null>(null);
 
   const configured = isSupabaseConfigured();
+
+  // Routes a loaded profile to its status notice or role portal.
+  async function handleResolvedProfile(
+    supabase: ReturnType<typeof createClient>,
+    profile: { role?: string; status?: string } | undefined,
+    serverSessionSaved: boolean,
+    userEmail: string
+  ) {
+    if (profile?.status === "pending") {
+      // End the pending session right away so the user stays cleanly on /login with the approval message.
+      await supabase.auth.signOut().catch(() => {});
+      await fetch("/auth/signout", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      }).catch(() => {});
+      setPendingEmail(userEmail);
+      setPendingNotice(WAITING_FOR_APPROVAL_MSG);
+      setPendingModalOpen(true);
+      setMissingProfileToken(null);
+      return;
+    }
+
+    if (!serverSessionSaved && !document.cookie.includes("sb-")) {
+      setErrorMsg(
+        "Sign-in succeeded, but your browser blocked saving the login cookie. Open this site in its own tab and allow cookies."
+      );
+      return;
+    }
+
+    if (profile?.status === "suspended") {
+      window.location.assign("/suspended");
+    } else if (profile?.status === "rejected") {
+      window.location.assign("/rejected");
+    } else if (profile?.role === "admin" || profile?.role === "instructor" || profile?.role === "student") {
+      window.location.assign(`/${profile.role}`);
+    } else {
+      window.location.assign("/dashboard");
+    }
+  }
 
   // Signs the user in directly through Supabase Auth in the browser and routes via /dashboard.
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg("");
+    setPendingNotice("");
 
     if (!configured) {
       setErrorMsg(
@@ -40,7 +94,7 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
     setLoading(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -50,13 +104,114 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
         return;
       }
 
-      router.push("/dashboard");
-      router.refresh();
+      const accessToken = data.session?.access_token;
+      if (!accessToken) {
+        setErrorMsg("Sign-in did not return a session token. Check your Supabase Auth configuration.");
+        return;
+      }
+
+      // Save the verified compact access token in an HTTP-only cookie so middleware and Server Components see it immediately.
+      let serverSessionSaved = false;
+      try {
+        const sessionRes = await fetch("/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ access_token: accessToken }),
+        });
+
+        if (sessionRes.ok) {
+          serverSessionSaved = true;
+        } else if (!document.cookie.includes("sb-")) {
+          const body = (await sessionRes.json().catch(() => null)) as { error?: { message?: string } } | null;
+          setErrorMsg(
+            body?.error?.message ||
+              `Could not save session cookies (/auth/session returned HTTP ${sessionRes.status}).`
+          );
+          return;
+        }
+      } catch {
+        if (!document.cookie.includes("sb-")) {
+          setErrorMsg("Could not reach /auth/session and no browser login cookie was saved.");
+          return;
+        }
+      }
+
+      // Check backend /api/v1/me before leaving /login so missing backend config or profile rows show an exact error.
+      const meRes = await fetch("/api/v1/me", {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      let profile: { role?: string; status?: string } | undefined;
+
+      if (!meRes.ok) {
+        const body = (await meRes.json().catch(() => null)) as {
+          error?: { code?: string; message?: string };
+        } | null;
+        const isMissing =
+          meRes.status === 404 ||
+          body?.error?.code === "PROFILE_MISSING" ||
+          (body?.error?.message ?? "").toLowerCase().includes("user profile not found");
+
+        if (isMissing) {
+          // Automatically try to create the missing profile once using verified Auth metadata.
+          const ensureRes = await fetch("/api/v1/me/ensure-profile", {
+            method: "POST",
+            cache: "no-store",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+          });
+
+          if (ensureRes.ok) {
+            const ensureJson = (await ensureRes.json().catch(() => null)) as {
+              data?: Profile;
+            } | null;
+            profile = ensureJson?.data;
+          } else {
+            setMissingProfileToken(accessToken);
+            return;
+          }
+        } else {
+          const detail =
+            body?.error?.message ||
+            `Could not reach the backend API (/api/v1/me returned HTTP ${meRes.status}). Check BACKEND_URL in your frontend environment variables.`;
+          setErrorMsg(detail);
+          return;
+        }
+      } else {
+        const meJson = (await meRes.json().catch(() => null)) as {
+          data?: { role?: string; status?: string };
+        } | null;
+        profile = meJson?.data;
+      }
+
+      if (!profile) {
+        setMissingProfileToken(accessToken);
+        return;
+      }
+
+      await handleResolvedProfile(supabase, profile, serverSessionSaved, email.trim());
+      return;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not sign in. Please try again.");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (missingProfileToken) {
+    return (
+      <ProfileSetupState
+        accessToken={missingProfileToken}
+        autoAttempt={false}
+        onReady={(resolvedProfile) => {
+          void handleResolvedProfile(createClient(), resolvedProfile, true, email.trim());
+        }}
+      />
+    );
   }
 
   return (
@@ -72,7 +227,24 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
           : undefined
       }
     >
-      <Flash msg={searchParams.msg} error={errorMsg || undefined} />
+      {pendingNotice && (
+        <div
+          role="status"
+          className="mb-3 flex items-start gap-3 rounded-xl border border-warning/40 bg-warning-subtle p-3.5 text-sm font-medium text-warning shadow-sm animate-fade-in-up"
+        >
+          <svg className="mt-0.5 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+          <span>{pendingNotice}</span>
+        </div>
+      )}
+
+      <Flash msg={searchParams.msg} error={errorMsg || searchParams.error || undefined} />
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
@@ -148,6 +320,16 @@ export default function LoginPage({ searchParams }: { searchParams: { msg?: stri
           </GlowButton>
         </div>
       </form>
+
+      <PendingApprovalModal
+        open={pendingModalOpen}
+        title="Waiting for approval"
+        message={WAITING_FOR_APPROVAL_MSG}
+        email={pendingEmail || undefined}
+        detail="Please check back after an administrator approves your instructor application."
+        closeLabel="Okay, got it"
+        onClose={() => setPendingModalOpen(false)}
+      />
     </AuthCard>
   );
 }

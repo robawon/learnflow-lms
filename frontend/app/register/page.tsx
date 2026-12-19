@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import AuthCard from "@/components/ui/AuthCard";
 import Flash from "@/components/ui/Flash";
 import GlowButton from "@/components/ui/GlowButton";
+import PendingApprovalModal from "@/components/ui/PendingApprovalModal";
 import { apiFetch, uploadViaSignedUrl } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import type { RequestedRole } from "@/lib/types";
@@ -45,6 +46,10 @@ export default function RegisterPage({ searchParams }: { searchParams: { error?:
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(searchParams.error ?? "");
+  const [submittedPending, setSubmittedPending] = useState<{
+    email: string;
+    needsEmailConfirm: boolean;
+  } | null>(null);
 
   // Common fields
   const [fullName, setFullName] = useState("");
@@ -158,40 +163,62 @@ export default function RegisterPage({ searchParams }: { searchParams: { error?:
 
       // If email confirmation is OFF, Supabase issues a session immediately.
       if (data.session) {
+        const accessToken = data.session.access_token;
+
         if (requestedRole === "instructor") {
           if (cvFile) {
             try {
               const uploaded = await uploadViaSignedUrl({
                 bucket: "instructor-cvs",
                 file: cvFile,
-                token: data.session.access_token,
+                token: accessToken,
               });
               await apiFetch("/me/instructor-application/cv", {
                 method: "PATCH",
-                token: data.session.access_token,
+                token: accessToken,
                 body: JSON.stringify({ cv_path: uploaded.path }),
               });
             } catch (uploadErr) {
-              // Account & application were created; still send to /pending-approval where CV can be re-attached.
+              // Application was still created; proceed to the waiting-for-approval pop-out.
               console.warn("Deferred CV upload:", uploadErr);
             }
           }
-          router.push("/pending-approval");
-          router.refresh();
+
+          // Clear the pending session so the instructor stays signed out until an admin approves the account.
+          await supabase.auth.signOut().catch(() => {});
+          await fetch("/auth/signout", {
+            method: "POST",
+            headers: { Accept: "application/json" },
+            credentials: "same-origin",
+          }).catch(() => {});
+          setSubmittedPending({ email: email.trim(), needsEmailConfirm: false });
           return;
         }
 
-        router.push("/dashboard");
-        router.refresh();
+        try {
+          await fetch("/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ access_token: accessToken }),
+          });
+        } catch {
+          // Proceed when browser cookie storage is already active.
+        }
+
+        window.location.assign("/dashboard");
         return;
       }
 
       // If email confirmation is ON, trigger already created profile & instructor_application row from metadata.
-      const msg =
-        requestedRole === "instructor"
-          ? "Check your email to confirm your account. Once confirmed, sign in to view your application status and attach a CV."
-          : "Check your email to confirm your account, then sign in.";
-      router.push(`/login?msg=${encodeURIComponent(msg)}`);
+      if (requestedRole === "instructor") {
+        setSubmittedPending({ email: email.trim(), needsEmailConfirm: true });
+        return;
+      }
+
+      router.push(
+        `/login?msg=${encodeURIComponent("Check your email to confirm your account, then sign in.")}`
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not complete registration.");
     } finally {
@@ -476,6 +503,20 @@ export default function RegisterPage({ searchParams }: { searchParams: { error?:
           </div>
         </form>
       )}
+
+      <PendingApprovalModal
+        open={Boolean(submittedPending)}
+        title="Waiting for admin's approval"
+        message="Your instructor application has been submitted successfully. Please wait for an administrator to review and approve your account before signing in."
+        email={submittedPending?.email}
+        detail={
+          submittedPending?.needsEmailConfirm
+            ? "We also sent a confirmation link to your email address. Please confirm your email while waiting for approval."
+            : "Once an administrator approves your account, you can sign in on the login page to start creating courses."
+        }
+        primaryHref="/login?status=pending"
+        primaryLabel="Go to sign in"
+      />
     </AuthCard>
   );
 }

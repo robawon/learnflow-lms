@@ -1,26 +1,46 @@
 import { redirect } from "next/navigation";
+import Flash from "@/components/ui/Flash";
 import Logo from "@/components/ui/Logo";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import ReapplyPanel from "@/components/lms/ReapplyPanel";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
-import type { InstructorApplication, Profile } from "@/lib/types";
+import { getOrEnsureServerProfile, getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import type { InstructorApplication } from "@/lib/types";
 
 // Rejected application gate page: displays review reason and allows submitting an updated application.
 export default async function RejectedPage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
+  }
 
-  const [profile, appData] = await Promise.all([
-    serverApiFetch<Profile>("/me", { token }),
-    serverApiFetch<{ latest: InstructorApplication | null; history: InstructorApplication[] }>(
-      "/me/instructor-application",
-      { token }
-    ),
-  ]);
+  const profileResult = await getOrEnsureServerProfile(token);
+  if (profileResult.missing) {
+    return <ProfileSetupState autoAttempt={false} initialMessage={profileResult.error} />;
+  }
+  if (!profileResult.profile) {
+    redirect(`/login?error=${encodeURIComponent(profileResult.error ?? "Could not load your profile.")}`);
+  }
+  const profile = profileResult.profile;
 
   if (profile.status === "active") redirect("/dashboard");
-  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "suspended") redirect("/suspended");
+
+  let latest: InstructorApplication | null = null;
+  let appError: string | undefined;
+  try {
+    const res = await serverApiFetch<{ latest?: InstructorApplication | null }>(
+      "/me/instructor-application",
+      { token }
+    );
+    latest = res?.latest ?? null;
+  } catch (err) {
+    appError =
+      err instanceof Error
+        ? err.message
+        : "Could not load your instructor application details.";
+  }
 
   return (
     <div className="min-h-screen bg-bg text-main">
@@ -44,7 +64,9 @@ export default async function RejectedPage() {
           </p>
         </div>
 
-        <ReapplyPanel latest={appData.latest} />
+        <Flash error={appError} />
+
+        <ReapplyPanel latest={latest} />
       </main>
     </div>
   );

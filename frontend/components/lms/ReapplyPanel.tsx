@@ -1,15 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import Flash from "@/components/ui/Flash";
 import GlowButton from "@/components/ui/GlowButton";
 import { apiFetch, uploadViaSignedUrl } from "@/lib/api/client";
+import { createClient } from "@/lib/supabase/client";
 import type { InstructorApplication } from "@/lib/types";
 
 // Client reapplication form for rejected instructor applicants.
 export default function ReapplyPanel({ latest }: { latest: InstructorApplication | null }) {
-  const router = useRouter();
   const [institution, setInstitution] = useState(latest?.institution ?? "");
   const [department, setDepartment] = useState(latest?.department ?? "");
   const [qualifications, setQualifications] = useState(latest?.qualifications ?? "");
@@ -63,8 +62,13 @@ export default function ReapplyPanel({ latest }: { latest: InstructorApplication
         }),
       });
 
-      router.push("/pending-approval");
-      router.refresh();
+      await createClient().auth.signOut().catch(() => {});
+      await fetch("/auth/signout", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      }).catch(() => {});
+      window.location.assign("/login?status=pending");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit reapplication.");
     } finally {

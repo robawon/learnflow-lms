@@ -47,7 +47,21 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const { response, user, supabase } = await updateSession(request);
+  const { response, user: ssrUser, supabase } = await updateSession(request);
+  let user = ssrUser;
+  let fallbackToken: string | null = null;
+
+  // Support the compact HTTP-only access token cookie used in iframe/proxy environments.
+  if (!user && supabase) {
+    const cookieToken = request.cookies.get("lf_access_token")?.value;
+    if (cookieToken) {
+      const { data } = await supabase.auth.getUser(cookieToken);
+      if (data.user) {
+        user = data.user;
+        fallbackToken = cookieToken;
+      }
+    }
+  }
 
   const area = Object.keys(AREAS).find((p) => path === p || path.startsWith(p + "/"));
   const isStatusPage = STATUS_PATHS.some((p) => path === p || path.startsWith(p + "/"));
@@ -60,15 +74,26 @@ export async function middleware(request: NextRequest) {
   const needsLogin = Boolean(area || isStatusPage || isSharedProtected);
 
   if (needsLogin && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const loginUrl = new URL("/login", request.url);
+    const hasAuthCookie = request.cookies
+      .getAll()
+      .some((c) => c.name.startsWith("sb-") || c.name === "lf_access_token");
+    if (hasAuthCookie) {
+      loginUrl.searchParams.set(
+        "error",
+        "Your session could not be verified on the server. Please sign in again."
+      );
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
-  if (needsLogin && user) {
+  if (needsLogin && user && supabase) {
     const {
       data: { session },
     } = await supabase.auth.getSession();
 
-    const profile = session?.access_token ? await fetchProfileFromBackend(session.access_token) : null;
+    const activeToken = session?.access_token ?? fallbackToken;
+    const profile = activeToken ? await fetchProfileFromBackend(activeToken) : null;
 
     if (!profile) {
       return response;
@@ -82,10 +107,20 @@ export async function middleware(request: NextRequest) {
     }
 
     if (profile.status === "pending") {
-      if (path !== "/pending-approval") {
-        return NextResponse.redirect(new URL("/pending-approval", request.url));
-      }
-      return response;
+      const isSecure =
+        request.headers.get("x-forwarded-proto") === "https" || request.url.startsWith("https://");
+      const pendingLoginUrl = new URL("/login", request.url);
+      pendingLoginUrl.searchParams.set("status", "pending");
+      const redirectRes = NextResponse.redirect(pendingLoginUrl);
+      redirectRes.cookies.set("lf_access_token", "", {
+        path: "/",
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: isSecure ? "none" : "lax",
+        ...(isSecure ? { partitioned: true } : {}),
+        maxAge: 0,
+      });
+      return redirectRes;
     }
 
     if (profile.status === "rejected") {
