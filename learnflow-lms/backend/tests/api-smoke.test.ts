@@ -49,6 +49,7 @@ describe("LearnFlow API Security & Contract Smoke Tests", () => {
   it("rejects unauthenticated requests to protected LMS and Planner endpoints with { error: { code, message } }", async () => {
     const protectedEndpoints = [
       { method: "GET", path: "/me" },
+      { method: "POST", path: "/me/ensure-profile" },
       { method: "GET", path: "/me/study-sessions" },
       { method: "GET", path: "/me/study-availability" },
       { method: "POST", path: "/suggest" },

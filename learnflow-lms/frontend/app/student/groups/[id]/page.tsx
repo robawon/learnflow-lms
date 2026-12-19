@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import DiscussionThread from "@/components/lms/DiscussionThread";
 import PageHeader from "@/components/ui/PageHeader";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
-import type { Profile, StudyGroupDetail } from "@/lib/types";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
+import { getOrEnsureServerProfile, getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import type { StudyGroupDetail } from "@/lib/types";
 
 // Student study group workspace: shows members list and interactive group discussion thread.
 export default async function StudentStudyGroupDetail({
@@ -14,10 +15,18 @@ export default async function StudentStudyGroupDetail({
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const [profile, group] = await Promise.all([
-    serverApiFetch<Profile>("/me", { token }),
+  const [profileResult, group] = await Promise.all([
+    getOrEnsureServerProfile(token),
     serverApiFetch<StudyGroupDetail>(`/study-groups/${params.id}`, { token }).catch(() => null),
   ]);
+
+  if (profileResult.missing) {
+    return <ProfileSetupState autoAttempt={false} initialMessage={profileResult.error} />;
+  }
+  if (!profileResult.profile) {
+    redirect(`/login?error=${encodeURIComponent(profileResult.error ?? "Could not load your profile.")}`);
+  }
+  const profile = profileResult.profile;
 
   if (!group) notFound();
 

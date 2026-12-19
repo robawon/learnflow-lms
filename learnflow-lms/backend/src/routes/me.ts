@@ -7,7 +7,7 @@ import {
   updateApplicationCvSchema,
   updateProfileSchema,
 } from "../schemas/profile.schema";
-import { getMe, updateMe } from "../controllers/profile.controller";
+import { ensureMyProfile, getMe, updateMe } from "../controllers/profile.controller";
 import {
   attachApplicationCv,
   getMyApplication,
@@ -18,6 +18,7 @@ const router = Router();
 
 // Profile routes (accessible by authenticated users regardless of status so pending/rejected/suspended users can inspect status).
 router.get("/", requireAuth, getMe);
+router.post("/ensure-profile", requireAuth, authRateLimiter, ensureMyProfile);
 router.patch("/", requireAuth, writeRateLimiter, validate({ body: updateProfileSchema }), updateMe);
 
 // Instructor application status, CV attachment, and reapplication routes.

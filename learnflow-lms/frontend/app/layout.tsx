@@ -5,6 +5,11 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "LearnFlow: Modern Learning & Study Planning",
   description: "A premium learning platform with an intelligent, adaptive study planner",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 // Root layout: applies theme script (zero FOUC) and base HTML structure

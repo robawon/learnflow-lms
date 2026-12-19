@@ -10,7 +10,10 @@ export async function POST(request: NextRequest) {
   const isSecure =
     request.headers.get("x-forwarded-proto") === "https" || request.url.startsWith("https://");
 
-  const response = NextResponse.redirect(new URL("/login", request.url), { status: 302 });
+  const wantsJson = request.headers.get("accept")?.includes("application/json") ?? false;
+  const response = wantsJson
+    ? NextResponse.json({ data: { signedOut: true } })
+    : NextResponse.redirect(new URL("/login", request.url), { status: 302 });
   response.cookies.set("lf_access_token", "", {
     path: "/",
     httpOnly: true,

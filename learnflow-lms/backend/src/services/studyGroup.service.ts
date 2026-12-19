@@ -74,6 +74,12 @@ export class StudyGroupService {
     if (error || !data) {
       throw mapSupabaseError(error, "Could not create study group");
     }
+    // Best-effort owner membership insert in case the on_study_group_created trigger is absent.
+    try {
+      await studyGroupRepository.join(supabase, data.id, ownerId);
+    } catch {
+      // Ignore duplicate membership errors when the database trigger already added the owner.
+    }
     return data;
   }
 
