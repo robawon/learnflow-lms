@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Flash from "@/components/ui/Flash";
 import Logo from "@/components/ui/Logo";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import PendingApprovalPanel from "@/components/lms/PendingApprovalPanel";
@@ -8,19 +9,42 @@ import type { InstructorApplication, Profile } from "@/lib/types";
 // Pending approval gate page shown to instructor applicants waiting for administrator verification.
 export default async function PendingApprovalPage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
+  }
 
-  const [profile, appData] = await Promise.all([
-    serverApiFetch<Profile>("/me", { token }),
-    serverApiFetch<{ latest: InstructorApplication | null; history: InstructorApplication[] }>(
-      "/me/instructor-application",
-      { token }
-    ),
-  ]);
+  let profile: Profile;
+  try {
+    profile = await serverApiFetch<Profile>("/me", { token });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not load your profile from the backend API.";
+    redirect(`/login?error=${encodeURIComponent(message)}`);
+  }
 
   if (profile.status === "active") redirect("/dashboard");
   if (profile.status === "rejected") redirect("/rejected");
   if (profile.status === "suspended") redirect("/suspended");
+
+  let appData: { latest: InstructorApplication | null; history: InstructorApplication[] } = {
+    latest: null,
+    history: [],
+  };
+  let appError: string | undefined;
+  try {
+    const res = await serverApiFetch<{ latest?: InstructorApplication | null; history?: InstructorApplication[] }>(
+      "/me/instructor-application",
+      { token }
+    );
+    appData = {
+      latest: res?.latest ?? null,
+      history: Array.isArray(res?.history) ? res.history : [],
+    };
+  } catch (err) {
+    appError =
+      err instanceof Error
+        ? err.message
+        : "Could not load your instructor application details. Ensure Supabase SQL migrations 05-06 have been run.";
+  }
 
   return (
     <div className="min-h-screen bg-bg text-main">
@@ -43,6 +67,8 @@ export default async function PendingApprovalPage() {
             Your instructor application has been received. You will unlock course authoring and grading as soon as an administrator approves your account.
           </p>
         </div>
+
+        <Flash error={appError} />
 
         <PendingApprovalPanel
           profile={profile}

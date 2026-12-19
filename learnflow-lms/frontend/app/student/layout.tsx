@@ -10,12 +10,25 @@ export default async function StudentLayout({ children }: { children: React.Reac
     redirect("/login?error=" + encodeURIComponent("Student session cookie was not received by the server. Please sign in again."));
   }
 
-  const [profile, notifRes] = await Promise.all([
-    serverApiFetch<Profile>("/me", { token }),
-    serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
-      unread: 0,
-    })),
-  ]);
+  let profile: Profile;
+  let notifRes = { unread: 0 };
+  try {
+    const [fetchedProfile, fetchedNotif] = await Promise.all([
+      serverApiFetch<Profile>("/me", { token }),
+      serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
+        unread: 0,
+      })),
+    ]);
+    profile = fetchedProfile;
+    notifRes = fetchedNotif;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not load your student profile.";
+    redirect(`/login?error=${encodeURIComponent(message)}`);
+  }
+
+  if (profile.status === "suspended") redirect("/suspended");
+  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "rejected") redirect("/rejected");
 
   return (
     <AppShell

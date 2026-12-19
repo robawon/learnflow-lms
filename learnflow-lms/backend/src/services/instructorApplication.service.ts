@@ -17,13 +17,17 @@ export class InstructorApplicationService {
     const latest = items[0] ?? null;
     let cvSignedUrl: string | null = null;
     if (latest?.cv_path) {
-      const { data: signed } = await fileRepository.createSignedDownloadUrl(
-        supabase,
-        "instructor-cvs",
-        latest.cv_path,
-        3600
-      );
-      cvSignedUrl = signed?.signedUrl ?? null;
+      try {
+        const { data: signed } = await fileRepository.createSignedDownloadUrl(
+          supabase,
+          "instructor-cvs",
+          latest.cv_path,
+          3600
+        );
+        cvSignedUrl = signed?.signedUrl ?? null;
+      } catch {
+        cvSignedUrl = null;
+      }
     }
 
     return {
