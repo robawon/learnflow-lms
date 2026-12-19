@@ -556,4 +556,30 @@ export interface StudyAvailability {
   end_time: string;
 }
 
+// One verified linked account returned by GET /api/v1/account-switcher.
+export interface LinkedAccount {
+  id: string;
+  linked_user_id: string;
+  full_name: string;
+  email: string | null;
+  role: Role;
+  status: AccountStatus;
+  avatar_url: string | null;
+  last_verified_at: string;
+  created_at: string;
+}
 
+// Response returned by POST /api/v1/account-switcher/switch after live password re-verification.
+export interface SwitchAccountResponse {
+  user: {
+    id: string;
+    email: string;
+    full_name: string;
+    role: Role;
+    status: AccountStatus;
+  };
+  session: {
+    access_token: string;
+    refresh_token: string;
+  };
+}

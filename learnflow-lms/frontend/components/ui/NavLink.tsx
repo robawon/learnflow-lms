@@ -28,7 +28,7 @@ export default function NavLink({
         href={href}
         className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
           active
-            ? "bg-primary text-white shadow-sm"
+            ? "bg-cta text-cta-fg shadow-sm"
             : "border border-border bg-surface text-muted hover:border-primary/40 hover:text-main"
         }`}
       >

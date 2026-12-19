@@ -31,6 +31,8 @@ export default async function InstructorLayout({ children }: { children: React.R
     <AppShell
       roleLabel="Instructor"
       userName={profile.full_name}
+      userEmail={profile.email}
+      userRole={profile.role}
       avatarUrl={profile.avatar_signed_url}
       links={[
         { href: "/instructor", label: "My courses", exact: true },

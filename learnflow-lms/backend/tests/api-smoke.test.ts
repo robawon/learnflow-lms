@@ -50,6 +50,9 @@ describe("LearnFlow API Security & Contract Smoke Tests", () => {
     const protectedEndpoints = [
       { method: "GET", path: "/me" },
       { method: "POST", path: "/me/ensure-profile" },
+      { method: "GET", path: "/account-switcher" },
+      { method: "POST", path: "/account-switcher/link" },
+      { method: "POST", path: "/account-switcher/switch" },
       { method: "GET", path: "/me/study-sessions" },
       { method: "GET", path: "/me/study-availability" },
       { method: "POST", path: "/suggest" },
