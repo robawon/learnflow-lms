@@ -8,27 +8,27 @@ export async function updateSession(request: NextRequest) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+  if (!supabaseUrl || !supabaseAnonKey || supabaseUrl.includes("placeholder.supabase.co")) {
+    return { response, user: null, supabase: null };
+  }
+
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
-        // Reads cookies from the incoming request.
-        getAll() {
-          return request.cookies.getAll();
-        },
-        // Saves refreshed session cookies on both the request and the new response.
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
-        },
+      // Reads cookies from the incoming request.
+      getAll() {
+        return request.cookies.getAll();
       },
-    }
-  );
-
-  if (!supabaseUrl || supabaseUrl.includes("placeholder.supabase.co")) {
-    return { response, user: null, supabase };
-  }
+      // Saves refreshed session cookies on both the request and the new response.
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
 
   // Asks Supabase who is logged in (this also validates the session token).
   const {

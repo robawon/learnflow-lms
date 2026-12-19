@@ -15,7 +15,14 @@ export default async function InstructorHome({
   searchParams?: { msg?: string; error?: string };
 }) {
   const token = await getServerAccessToken();
-  const { data: courses } = await serverApiFetchPaginated<Course>("/courses/mine?page=1&pageSize=50", { token });
+  let courses: Course[] = [];
+  let loadError: string | undefined;
+  try {
+    const res = await serverApiFetchPaginated<Course>("/courses/mine?page=1&pageSize=50", { token });
+    courses = Array.isArray(res.data) ? res.data : [];
+  } catch (err) {
+    loadError = err instanceof Error ? err.message : "Could not load your courses.";
+  }
 
   return (
     <div className="space-y-8 animate-fade-in-up">
@@ -31,7 +38,7 @@ export default async function InstructorHome({
         }
       />
 
-      <Flash msg={searchParams?.msg} error={searchParams?.error} />
+      <Flash msg={searchParams?.msg} error={searchParams?.error || loadError} />
 
       {/* Live Teaching Overview */}
       <InstructorLiveCards />

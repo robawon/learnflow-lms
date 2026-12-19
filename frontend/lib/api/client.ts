@@ -7,6 +7,28 @@ export interface ApiErrorPayload {
   };
 }
 
+// Structured API error carrying HTTP status and backend error code.
+export class ApiClientError extends Error {
+  public readonly status: number;
+  public readonly code?: string;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    Object.setPrototypeOf(this, ApiClientError.prototype);
+  }
+}
+
+// Detects whether an API error means the authenticated user has no public.profiles row yet.
+export function isProfileMissingError(err: unknown): boolean {
+  if (err instanceof ApiClientError) {
+    if (err.code === "PROFILE_MISSING" || err.status === 404) return true;
+  }
+  const msg = err instanceof Error ? err.message.toLowerCase() : "";
+  return msg.includes("user profile not found") || msg.includes("profile_missing");
+}
+
 // Resolves the API base URL: relative /api/v1 in the browser (via Next.js rewrite proxy),
 // or BACKEND_URL/api/v1 on the server (falling back to localhost only outside production).
 export function getApiBase(): string {
@@ -69,16 +91,21 @@ async function rawApiFetch(
   }
 
   if (!res.ok) {
+    const code = json?.error?.code;
     if (res.status === 404) {
-      throw new Error(json?.error?.message || `Resource not found (${url})`);
+      throw new ApiClientError(404, json?.error?.message || `Resource not found (${url})`, code);
     }
     if (res.status === 401) {
-      throw new Error(json?.error?.message || "Please sign in again.");
+      throw new ApiClientError(401, json?.error?.message || "Please sign in again.", code);
     }
     if (res.status === 403) {
-      throw new Error(json?.error?.message || "You do not have permission.");
+      throw new ApiClientError(403, json?.error?.message || "You do not have permission.", code);
     }
-    throw new Error(json?.error?.message || `API request failed (${res.status})`);
+    throw new ApiClientError(
+      res.status,
+      json?.error?.message || `API request failed (${res.status})`,
+      code
+    );
   }
 
   return json;
