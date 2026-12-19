@@ -300,7 +300,7 @@ export default function AccountSwitcher({
                   className="h-9 w-9 shrink-0 rounded-full object-cover border border-border"
                 />
               ) : (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-xs font-bold text-white">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 border border-primary/25 text-xs font-bold text-primary">
                   {getInitials(userName)}
                 </div>
               )}
@@ -534,7 +534,7 @@ export default function AccountSwitcher({
               <button
                 type="button"
                 onClick={openLinkMode}
-                className="w-full rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+                className="w-full rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-cta hover:text-cta-fg hover:border-transparent"
               >
                 + Add / Link Account
               </button>

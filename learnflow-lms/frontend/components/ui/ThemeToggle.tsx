@@ -49,7 +49,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       {theme === "dark" ? (
         // Sun icon for dark mode (click to switch to light)
         <svg
-          className="h-4 w-4 text-warning"
+          className="h-4 w-4 text-focus"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -64,7 +64,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       ) : (
         // Moon icon for light mode (click to switch to dark)
         <svg
-          className="h-4 w-4 text-accent"
+          className="h-4 w-4 text-primary"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"

@@ -141,7 +141,7 @@ export default function InstructorApplicationsQueue({
                 }}
                 className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? "bg-primary text-white shadow-sm"
+                    ? "bg-cta text-cta-fg shadow-sm"
                     : "border border-border bg-surface text-muted hover:border-primary/40 hover:text-main"
                 }`}
               >
@@ -298,7 +298,7 @@ export default function InstructorApplicationsQueue({
                       href={selectedDetail.cv_signed_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-1.5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary-subtle px-4 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition"
+                      className="mt-1.5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary-subtle px-4 py-1.5 text-xs font-semibold text-primary hover:bg-cta hover:text-cta-fg hover:border-transparent transition"
                     >
                       Open CV PDF &rarr;
                     </a>

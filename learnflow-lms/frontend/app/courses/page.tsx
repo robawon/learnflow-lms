@@ -105,7 +105,7 @@ export default async function CoursesPage({
                   }).toString()}`}
                   className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-150 ${
                     active
-                      ? "bg-primary text-white shadow-sm"
+                      ? "bg-cta text-cta-fg shadow-sm"
                       : "border border-border bg-surface text-muted hover:border-primary/40 hover:text-main"
                   }`}
                 >

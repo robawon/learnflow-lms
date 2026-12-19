@@ -76,7 +76,7 @@ export default function AppShell({
         {/* Role label */}
         {!collapsed && (
           <div className="px-5 pt-4 pb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-accent">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
               {roleLabel} Portal
             </span>
           </div>
@@ -90,7 +90,7 @@ export default function AppShell({
                 <NavLink href={l.href} label={collapsed ? "" : l.label} exact={l.exact} />
               </div>
               {!collapsed && typeof l.badge === "number" && l.badge > 0 && (
-                <span className="pointer-events-none absolute right-3 rounded-full bg-warning px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                <span className="pointer-events-none absolute right-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white dark:text-bg shadow-sm">
                   {l.badge}
                 </span>
               )}
@@ -110,7 +110,7 @@ export default function AppShell({
                   className="h-9 w-9 shrink-0 rounded-full object-cover border border-border shadow-sm"
                 />
               ) : (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent font-semibold text-white shadow-sm">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 border border-primary/25 font-semibold text-primary shadow-sm">
                   {initials}
                 </div>
               )}
