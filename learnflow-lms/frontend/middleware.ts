@@ -107,10 +107,20 @@ export async function middleware(request: NextRequest) {
     }
 
     if (profile.status === "pending") {
-      if (path !== "/pending-approval") {
-        return NextResponse.redirect(new URL("/pending-approval", request.url));
-      }
-      return response;
+      const isSecure =
+        request.headers.get("x-forwarded-proto") === "https" || request.url.startsWith("https://");
+      const pendingLoginUrl = new URL("/login", request.url);
+      pendingLoginUrl.searchParams.set("status", "pending");
+      const redirectRes = NextResponse.redirect(pendingLoginUrl);
+      redirectRes.cookies.set("lf_access_token", "", {
+        path: "/",
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: isSecure ? "none" : "lax",
+        ...(isSecure ? { partitioned: true } : {}),
+        maxAge: 0,
+      });
+      return redirectRes;
     }
 
     if (profile.status === "rejected") {

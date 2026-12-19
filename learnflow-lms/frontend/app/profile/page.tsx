@@ -9,10 +9,19 @@ import type { Profile } from "@/lib/types";
 // Profile page: lets authenticated active users manage their details, avatar, and password.
 export default async function ProfilePage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) {
+    redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
+  }
 
-  const profile = await serverApiFetch<Profile>("/me", { token });
-  if (profile.status === "pending") redirect("/pending-approval");
+  let profile: Profile;
+  try {
+    profile = await serverApiFetch<Profile>("/me", { token });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not load your profile from the backend API.";
+    redirect(`/login?error=${encodeURIComponent(message)}`);
+  }
+
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "rejected") redirect("/rejected");
   if (profile.status === "suspended") redirect("/suspended");
 

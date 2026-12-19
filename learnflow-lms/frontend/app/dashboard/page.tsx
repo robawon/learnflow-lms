@@ -20,7 +20,7 @@ export default async function DashboardRouter() {
   }
 
   if (profile.status === "suspended") redirect("/suspended");
-  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "rejected") redirect("/rejected");
 
   redirect(`/${profile.role ?? "student"}`);

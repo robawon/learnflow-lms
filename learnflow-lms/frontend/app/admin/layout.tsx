@@ -32,7 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   if (profile.status === "suspended") redirect("/suspended");
-  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "rejected") redirect("/rejected");
 
   return (

@@ -22,7 +22,7 @@ export default async function RejectedPage() {
   }
 
   if (profile.status === "active") redirect("/dashboard");
-  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "suspended") redirect("/suspended");
 
   let latest: InstructorApplication | null = null;

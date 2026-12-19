@@ -20,7 +20,7 @@ export default async function SuspendedPage() {
   }
 
   if (profile.status === "active") redirect("/dashboard");
-  if (profile.status === "pending") redirect("/pending-approval");
+  if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "rejected") redirect("/rejected");
 
   return (
