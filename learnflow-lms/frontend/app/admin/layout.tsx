@@ -36,6 +36,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <AppShell
       roleLabel="Administrator"
       userName={profile.full_name}
+      userEmail={profile.email}
+      userRole={profile.role}
       avatarUrl={profile.avatar_signed_url}
       links={[
         { href: "/admin", label: "Users", exact: true },

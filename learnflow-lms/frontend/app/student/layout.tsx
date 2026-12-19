@@ -31,6 +31,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
     <AppShell
       roleLabel="Student"
       userName={profile.full_name}
+      userEmail={profile.email}
+      userRole={profile.role}
       avatarUrl={profile.avatar_signed_url}
       links={[
         { href: "/student", label: "Dashboard", exact: true },
