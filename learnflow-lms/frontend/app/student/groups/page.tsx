@@ -8,13 +8,18 @@ interface EnrolledItem {
   courses: { id: string; title: string } | null;
 }
 
-// Student Study Groups hub: loads accessible study groups and enrolled courses via Express.
+// Student Study Groups hub: loads accessible study groups and enrolled courses via Express with error handling.
 export default async function StudentStudyGroupsPage() {
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const [groupsRes, enrollmentsRes] = await Promise.all([
-    serverApiFetchPaginated<StudyGroup>("/study-groups?page=1&pageSize=30", { token }),
+  const [groupsAttempt, enrollmentsRes] = await Promise.all([
+    serverApiFetchPaginated<StudyGroup>("/study-groups?page=1&pageSize=30", { token })
+      .then((res) => ({ ok: true as const, data: res.data }))
+      .catch((err) => ({
+        ok: false as const,
+        message: err instanceof Error ? err.message : "Could not load study groups.",
+      })),
     serverApiFetchPaginated<EnrolledItem>("/me/enrollments?status=active&page=1&pageSize=50", {
       token,
     }).catch(() => ({ data: [] as EnrolledItem[] })),
@@ -30,7 +35,11 @@ export default async function StudentStudyGroupsPage() {
         title="Study Groups"
         subtitle="Collaborate with peers, share problem sets, and keep each other accountable."
       />
-      <StudyGroupsClient initialGroups={groupsRes.data} enrolledCourses={enrolledCourses} />
+      <StudyGroupsClient
+        initialGroups={groupsAttempt.ok ? groupsAttempt.data : []}
+        initialError={groupsAttempt.ok ? undefined : groupsAttempt.message}
+        enrolledCourses={enrolledCourses}
+      />
     </div>
   );
 }

@@ -1,15 +1,17 @@
-import CourseFields from "@/components/lms/CourseFields";
+import NewCourseForm from "@/components/lms/NewCourseForm";
 import Flash from "@/components/ui/Flash";
-import { createCourse } from "@/modules/lms/actions/courses";
+import PageHeader from "@/components/ui/PageHeader";
 
-// "New course" page: a form that creates a draft course and then opens the course editor.
+// "New course" page: renders the client form that creates a draft course via POST /api/v1/courses.
 export default function NewCoursePage({ searchParams }: { searchParams: { error?: string } }) {
   return (
-    <form action={createCourse} className="card max-w-2xl space-y-4">
-      <h1 className="text-xl font-semibold">New course</h1>
+    <div className="space-y-6 animate-fade-in-up">
+      <PageHeader
+        title="New course"
+        subtitle="Create a draft course first, then add modules, lessons, materials, and assignments."
+      />
       <Flash error={searchParams.error} />
-      <CourseFields />
-      <button className="btn">Create course</button>
-    </form>
+      <NewCourseForm />
+    </div>
   );
 }

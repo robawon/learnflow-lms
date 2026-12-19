@@ -6,7 +6,9 @@ import AuthCard from "@/components/ui/AuthCard";
 import Flash from "@/components/ui/Flash";
 import GlowButton from "@/components/ui/GlowButton";
 import PendingApprovalModal from "@/components/ui/PendingApprovalModal";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
 import { createClient } from "@/lib/supabase/client";
+import type { Profile } from "@/lib/types";
 
 const WAITING_FOR_APPROVAL_MSG =
   "Waiting for admin's approval. Your instructor account is currently under review, and you will be able to sign in once an administrator approves it.";
@@ -32,8 +34,49 @@ export default function LoginPage({
   const [pendingNotice, setPendingNotice] = useState(isInitialPending ? WAITING_FOR_APPROVAL_MSG : "");
   const [pendingModalOpen, setPendingModalOpen] = useState(isInitialPending);
   const [pendingEmail, setPendingEmail] = useState("");
+  const [missingProfileToken, setMissingProfileToken] = useState<string | null>(null);
 
   const configured = isSupabaseConfigured();
+
+  // Routes a loaded profile to its status notice or role portal.
+  async function handleResolvedProfile(
+    supabase: ReturnType<typeof createClient>,
+    profile: { role?: string; status?: string } | undefined,
+    serverSessionSaved: boolean,
+    userEmail: string
+  ) {
+    if (profile?.status === "pending") {
+      // End the pending session right away so the user stays cleanly on /login with the approval message.
+      await supabase.auth.signOut().catch(() => {});
+      await fetch("/auth/signout", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      }).catch(() => {});
+      setPendingEmail(userEmail);
+      setPendingNotice(WAITING_FOR_APPROVAL_MSG);
+      setPendingModalOpen(true);
+      setMissingProfileToken(null);
+      return;
+    }
+
+    if (!serverSessionSaved && !document.cookie.includes("sb-")) {
+      setErrorMsg(
+        "Sign-in succeeded, but your browser blocked saving the login cookie. Open this site in its own tab and allow cookies."
+      );
+      return;
+    }
+
+    if (profile?.status === "suspended") {
+      window.location.assign("/suspended");
+    } else if (profile?.status === "rejected") {
+      window.location.assign("/rejected");
+    } else if (profile?.role === "admin" || profile?.role === "instructor" || profile?.role === "student") {
+      window.location.assign(`/${profile.role}`);
+    } else {
+      window.location.assign("/dashboard");
+    }
+  }
 
   // Signs the user in directly through Supabase Auth in the browser and routes via /dashboard.
   async function handleSubmit(e: React.FormEvent) {
@@ -100,56 +143,75 @@ export default function LoginPage({
         headers: { Authorization: `Bearer ${accessToken}` },
       });
 
+      let profile: { role?: string; status?: string } | undefined;
+
       if (!meRes.ok) {
-        const body = (await meRes.json().catch(() => null)) as { error?: { message?: string } } | null;
-        const detail =
-          body?.error?.message ||
-          `Could not reach the backend API (/api/v1/me returned HTTP ${meRes.status}). Check BACKEND_URL in your frontend environment variables.`;
-        setErrorMsg(detail);
-        return;
-      }
+        const body = (await meRes.json().catch(() => null)) as {
+          error?: { code?: string; message?: string };
+        } | null;
+        const isMissing =
+          meRes.status === 404 ||
+          body?.error?.code === "PROFILE_MISSING" ||
+          (body?.error?.message ?? "").toLowerCase().includes("user profile not found");
 
-      const meJson = (await meRes.json().catch(() => null)) as {
-        data?: { role?: string; status?: string };
-      } | null;
-      const profile = meJson?.data;
+        if (isMissing) {
+          // Automatically try to create the missing profile once using verified Auth metadata.
+          const ensureRes = await fetch("/api/v1/me/ensure-profile", {
+            method: "POST",
+            cache: "no-store",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+          });
 
-      if (profile?.status === "pending") {
-        // End the pending session right away so the user stays cleanly on /login with the approval message.
-        await supabase.auth.signOut().catch(() => {});
-        await fetch("/auth/signout", {
-          method: "POST",
-          headers: { Accept: "application/json" },
-          credentials: "same-origin",
-        }).catch(() => {});
-        setPendingEmail(email.trim());
-        setPendingNotice(WAITING_FOR_APPROVAL_MSG);
-        setPendingModalOpen(true);
-        return;
-      }
-
-      if (!serverSessionSaved && !document.cookie.includes("sb-")) {
-        setErrorMsg(
-          "Sign-in succeeded, but your browser blocked saving the login cookie. Open this site in its own tab and allow cookies."
-        );
-        return;
-      }
-
-      if (profile?.status === "suspended") {
-        window.location.assign("/suspended");
-      } else if (profile?.status === "rejected") {
-        window.location.assign("/rejected");
-      } else if (profile?.role === "admin" || profile?.role === "instructor" || profile?.role === "student") {
-        window.location.assign(`/${profile.role}`);
+          if (ensureRes.ok) {
+            const ensureJson = (await ensureRes.json().catch(() => null)) as {
+              data?: Profile;
+            } | null;
+            profile = ensureJson?.data;
+          } else {
+            setMissingProfileToken(accessToken);
+            return;
+          }
+        } else {
+          const detail =
+            body?.error?.message ||
+            `Could not reach the backend API (/api/v1/me returned HTTP ${meRes.status}). Check BACKEND_URL in your frontend environment variables.`;
+          setErrorMsg(detail);
+          return;
+        }
       } else {
-        window.location.assign("/dashboard");
+        const meJson = (await meRes.json().catch(() => null)) as {
+          data?: { role?: string; status?: string };
+        } | null;
+        profile = meJson?.data;
       }
+
+      if (!profile) {
+        setMissingProfileToken(accessToken);
+        return;
+      }
+
+      await handleResolvedProfile(supabase, profile, serverSessionSaved, email.trim());
       return;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not sign in. Please try again.");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (missingProfileToken) {
+    return (
+      <ProfileSetupState
+        accessToken={missingProfileToken}
+        autoAttempt={false}
+        onReady={(resolvedProfile) => {
+          void handleResolvedProfile(createClient(), resolvedProfile, true, email.trim());
+        }}
+      />
+    );
   }
 
   return (

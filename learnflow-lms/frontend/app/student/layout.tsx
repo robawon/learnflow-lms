@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import AppShell from "@/components/ui/AppShell";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
-import type { Profile } from "@/lib/types";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
+import { getOrEnsureServerProfile, getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 
 // Layout for every page under /student: fetches student profile and unread notification count from Express.
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
@@ -10,25 +10,22 @@ export default async function StudentLayout({ children }: { children: React.Reac
     redirect("/login?error=" + encodeURIComponent("Student session cookie was not received by the server. Please sign in again."));
   }
 
-  let profile: Profile;
-  let notifRes = { unread: 0 };
-  try {
-    const [fetchedProfile, fetchedNotif] = await Promise.all([
-      serverApiFetch<Profile>("/me", { token }),
-      serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
-        unread: 0,
-      })),
-    ]);
-    profile = fetchedProfile;
-    notifRes = fetchedNotif;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load your student profile.";
-    redirect(`/login?error=${encodeURIComponent(message)}`);
+  const profileResult = await getOrEnsureServerProfile(token);
+  if (profileResult.missing) {
+    return <ProfileSetupState autoAttempt={false} initialMessage={profileResult.error} />;
   }
+  if (!profileResult.profile) {
+    redirect(`/login?error=${encodeURIComponent(profileResult.error ?? "Could not load your student profile.")}`);
+  }
+  const profile = profileResult.profile;
 
   if (profile.status === "suspended") redirect("/suspended");
   if (profile.status === "pending") redirect("/login?status=pending");
   if (profile.status === "rejected") redirect("/rejected");
+
+  const notifRes = await serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
+    unread: 0,
+  }));
 
   return (
     <AppShell
@@ -47,6 +44,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
         { href: "/student/planner/new", label: "Plan a session" },
         { href: "/student/planner/methods", label: "Study methods" },
         { href: "/courses", label: "Course catalog" },
+        { href: "/student/settings", label: "Settings" },
       ]}
     >
       {children}

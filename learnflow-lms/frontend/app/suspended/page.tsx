@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
 import ThemeToggle from "@/components/ui/ThemeToggle";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
-import type { Profile } from "@/lib/types";
+import { getOrEnsureServerProfile, getServerAccessToken } from "@/lib/api/server";
 
 // Suspended account gate page: informs suspended users to contact an administrator.
 export default async function SuspendedPage() {
@@ -11,13 +11,14 @@ export default async function SuspendedPage() {
     redirect("/login?error=" + encodeURIComponent("Your session cookie was not received by the server. Please sign in again."));
   }
 
-  let profile: Profile;
-  try {
-    profile = await serverApiFetch<Profile>("/me", { token });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load your profile from the backend API.";
-    redirect(`/login?error=${encodeURIComponent(message)}`);
+  const profileResult = await getOrEnsureServerProfile(token);
+  if (profileResult.missing) {
+    return <ProfileSetupState autoAttempt={false} initialMessage={profileResult.error} />;
   }
+  if (!profileResult.profile) {
+    redirect(`/login?error=${encodeURIComponent(profileResult.error ?? "Could not load your profile.")}`);
+  }
+  const profile = profileResult.profile;
 
   if (profile.status === "active") redirect("/dashboard");
   if (profile.status === "pending") redirect("/login?status=pending");

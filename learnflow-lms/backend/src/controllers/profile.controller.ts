@@ -12,6 +12,16 @@ export async function getMe(req: AuthenticatedRequest, res: Response, next: Next
   }
 }
 
+// Controller: creates the authenticated user's missing profile from Auth metadata (never client body).
+export async function ensureMyProfile(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await profileService.ensureOwnProfile(req.supabase!, req.user!);
+    res.status(data.created ? 201 : 200).json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Controller: updates editable profile fields for the authenticated user.
 export async function updateMe(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
