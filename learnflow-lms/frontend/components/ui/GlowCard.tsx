@@ -37,7 +37,7 @@ export default function GlowCard({
     <div
       ref={cardRef}
       onPointerMove={handlePointerMove}
-      className={`group relative overflow-hidden rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-card-hover ${className}`}
+      className={`group relative overflow-hidden rounded-[24px] border border-border bg-surface p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card-hover ${className}`}
       {...props}
     >
       <div

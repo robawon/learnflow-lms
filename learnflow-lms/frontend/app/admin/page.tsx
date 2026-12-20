@@ -14,13 +14,19 @@ import {
 } from "@/lib/api/server";
 import type { PaginationMeta, Profile } from "@/lib/types";
 
-const EMPTY_META: PaginationMeta = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
+const DEFAULT_PAGE_SIZE = 100;
+const EMPTY_META: PaginationMeta = { page: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0, totalPages: 1 };
 
-// Admin user management: loads users from Express /admin/users with graceful error handling and hands off to AdminUsersClient.
+interface AdminSummaryCounts {
+  users_by_role?: { student?: number; instructor?: number; admin?: number };
+}
+
+// Admin dashboard & user directory: loads up to 100 users per page (configurable up to 500)
+// and cross-checks total count against the live dashboard RPC.
 export default async function AdminUsers({
   searchParams,
 }: {
-  searchParams: { msg?: string; error?: string; q?: string; role?: string; status?: string; page?: string };
+  searchParams: { msg?: string; error?: string; q?: string; role?: string; status?: string; page?: string; pageSize?: string };
 }) {
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
@@ -35,13 +41,15 @@ export default async function AdminUsers({
   const me = profileResult.profile;
 
   const page = Math.max(1, Number(searchParams.page ?? "1") || 1);
+  const requestedSize = Number(searchParams.pageSize ?? String(DEFAULT_PAGE_SIZE)) || DEFAULT_PAGE_SIZE;
+  const pageSize = Math.min(500, Math.max(10, requestedSize));
   const q = searchParams.q?.trim() ?? "";
   const role = searchParams.role?.trim() ?? "";
   const status = searchParams.status?.trim() ?? "";
 
   const params = new URLSearchParams({
     page: String(page),
-    pageSize: "20",
+    pageSize: String(pageSize),
   });
   if (q) params.set("q", q);
   if (role) params.set("role", role);
@@ -51,7 +59,7 @@ export default async function AdminUsers({
   let meta: PaginationMeta = EMPTY_META;
   let loadError: string | undefined;
 
-  const [usersAttempt, pendingCount] = await Promise.all([
+  const [usersAttempt, pendingCount, summaryRes] = await Promise.all([
     serverApiFetchPaginated<Profile>(`/admin/users?${params.toString()}`, { token })
       .then((res) => ({ ok: true as const, res }))
       .catch((err) => ({
@@ -61,6 +69,7 @@ export default async function AdminUsers({
     serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
       pending: 0,
     })),
+    serverApiFetch<AdminSummaryCounts>("/dashboard/admin", { token }).catch(() => ({} as AdminSummaryCounts)),
   ]);
 
   if (usersAttempt.ok) {
@@ -70,27 +79,39 @@ export default async function AdminUsers({
     loadError = usersAttempt.message;
   }
 
+  const roles = summaryRes?.users_by_role;
+  const dashboardTotalUsers = roles
+    ? Number(roles.student ?? 0) + Number(roles.instructor ?? 0) + Number(roles.admin ?? 0)
+    : undefined;
+
   return (
     <div className="space-y-6 animate-fade-in-up">
       <PageHeader
-        title="User Accounts & Permissions"
-        subtitle="Review platform accounts, approve instructor privileges, and manage system access."
+        title="Admin Dashboard"
+        subtitle="Manage every user account, approve instructor requests, and monitor platform activity."
         action={
-          pendingCount.pending > 0 ? (
+          <>
             <Link href="/admin/applications">
-              <GlowButton variant="accent" size="sm">
+              <GlowButton variant="primary" size="sm">
                 <span>
-                  Review {pendingCount.pending} Pending Instructor{pendingCount.pending === 1 ? "" : "s"}
+                  {pendingCount.pending > 0
+                    ? `Review ${pendingCount.pending} pending`
+                    : "Applications"}
                 </span>
               </GlowButton>
             </Link>
-          ) : undefined
+            <Link href="/admin/courses">
+              <GlowButton variant="ghost" size="sm">
+                Manage courses
+              </GlowButton>
+            </Link>
+          </>
         }
       />
 
       <Flash msg={searchParams.msg} error={searchParams.error} />
 
-      <AdminLiveCards />
+      <AdminLiveCards pendingApplications={pendingCount.pending} />
 
       <AdminUsersClient
         initialUsers={users}
@@ -100,6 +121,7 @@ export default async function AdminUsers({
         initialRole={role}
         initialStatus={status}
         currentUserId={me.id}
+        dashboardTotalUsers={dashboardTotalUsers}
       />
     </div>
   );

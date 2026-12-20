@@ -222,7 +222,7 @@ export default async function PlannerHome({
             const methodIcon = getMethodIcon(s.study_methods?.name);
             return (
               <Link key={s.id} href={`/student/planner/sessions/${s.id}`} className="block group">
-                <GlowCard className="h-full border-l-4 border-l-primary hover:border-primary/50 flex flex-col justify-between">
+                <GlowCard className="h-full border-border hover:border-primary/45 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between text-xs text-muted mb-2">
                       <span className="flex items-center gap-1.5 font-semibold text-primary">
