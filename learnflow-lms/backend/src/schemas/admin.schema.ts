@@ -22,6 +22,7 @@ export const listApplicationsQuerySchema = paginationQuerySchema.extend({
 
 // Query parameters for listing users in admin user management.
 export const listUsersQuerySchema = paginationQuerySchema.extend({
+  pageSize: z.coerce.number().int().min(1).max(500).default(100),
   role: z.enum(["student", "instructor", "admin", "all"]).default("all"),
   status: z.enum(["active", "suspended", "pending", "rejected", "all"]).default("all"),
 });

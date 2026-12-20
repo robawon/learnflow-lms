@@ -88,27 +88,63 @@ export class ProfileRepository {
     return msg.includes("column") && (msg.includes("does not exist") || msg.includes("schema cache"));
   }
 
-  // Admin: lists user profiles with search, role/status filtering, and pagination.
+  // Detects missing-function errors when a SQL migration RPC has not yet been applied.
+  private isMissingFunctionError(error: { code?: string; message?: string } | null): boolean {
+    if (!error) return false;
+    if (error.code === "42883" || error.code === "PGRST202") return true;
+    const msg = (error.message ?? "").toLowerCase();
+    return msg.includes("admin_list_users") && (msg.includes("does not exist") || msg.includes("not found"));
+  }
+
+  // Sanitizes user search text so PostgREST .or() filter syntax stays valid.
+  private sanitizeSearch(value?: string): string {
+    return (value ?? "").replace(/[,()%]/g, " ").trim();
+  }
+
+  // Admin: lists user profiles via admin_list_users RPC when installed, falling back to RLS-scoped table query.
   async listUsers(
     supabase: SupabaseClient,
     params: { page: number; pageSize: number; q?: string; role?: UserRole | "all"; status?: AccountStatus | "all" }
   ) {
+    const { pageSize, from, to } = getPaginationRange(params.page, params.pageSize, 500);
+    const safeSearch = this.sanitizeSearch(params.q);
+    const rpcRole = params.role && params.role !== "all" ? params.role : null;
+    const rpcStatus = params.status && params.status !== "all" ? params.status : null;
+
+    const rpcRes = await supabase.rpc("admin_list_users", {
+      p_search: safeSearch || null,
+      p_role: rpcRole,
+      p_status: rpcStatus,
+      p_limit: pageSize,
+      p_offset: from,
+    });
+
+    if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+      const rows = rpcRes.data as Array<Profile & { total_count?: number | string }>;
+      const total = rows.length > 0 ? Number(rows[0].total_count ?? rows.length) : 0;
+      const cleaned = rows.map(({ total_count: _ignored, ...rest }) => rest as Profile);
+      return { data: cleaned, count: Number.isFinite(total) ? total : cleaned.length, error: null };
+    }
+
+    if (rpcRes.error && !this.isMissingFunctionError(rpcRes.error)) {
+      // Fall through to direct table query unless it's clearly unrelated, preserving table fallback resilience.
+    }
+
     const runList = (columns: string) => {
-      const { from, to } = getPaginationRange(params.page, params.pageSize);
       let query = supabase
         .from("profiles")
         .select(columns, { count: "exact" })
-        .order("created_at", { ascending: false })
+        .order("created_at", { ascending: false, nullsFirst: false })
         .range(from, to);
 
-      if (params.role && params.role !== "all") {
-        query = query.eq("role", params.role);
+      if (rpcRole) {
+        query = query.eq("role", rpcRole);
       }
-      if (params.status && params.status !== "all") {
-        query = query.eq("status", params.status);
+      if (rpcStatus) {
+        query = query.eq("status", rpcStatus);
       }
-      if (params.q) {
-        query = query.or(`full_name.ilike.%${params.q}%,email.ilike.%${params.q}%`);
+      if (safeSearch) {
+        query = query.or(`full_name.ilike.%${safeSearch}%,email.ilike.%${safeSearch}%`);
       }
 
       return query;

@@ -30,6 +30,7 @@ export default function AccountSwitcher({
   avatarUrl,
   compact = false,
   placement = "top",
+  tone = "default",
 }: {
   userName: string;
   userEmail?: string | null;
@@ -38,6 +39,7 @@ export default function AccountSwitcher({
   avatarUrl?: string | null;
   compact?: boolean;
   placement?: "top" | "bottom";
+  tone?: "default" | "sidebar";
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -235,13 +237,17 @@ export default function AccountSwitcher({
         }}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-xs font-semibold text-main transition hover:border-primary/40 hover:bg-surface-2 ${
-          compact ? "px-2.5 py-1.5" : "w-full justify-between px-3 py-2"
-        }`}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition ${
+          tone === "sidebar"
+            ? "bg-white/15 text-white ring-1 ring-white/20 hover:bg-white/25 dark:bg-surface-2 dark:text-main dark:ring-border dark:hover:border-primary/40"
+            : "border border-border bg-surface text-main hover:border-primary/40 hover:bg-surface-2"
+        } ${compact ? "h-10 w-10 mx-auto p-0" : "w-full justify-between px-4 py-2.5"}`}
       >
         <span className="inline-flex items-center gap-2 truncate">
           <svg
-            className="h-3.5 w-3.5 shrink-0 text-primary"
+            className={`h-4 w-4 shrink-0 ${
+              tone === "sidebar" ? "text-white dark:text-primary" : "text-primary"
+            }`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -257,7 +263,9 @@ export default function AccountSwitcher({
         </span>
         {!compact && (
           <svg
-            className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
+            className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+              tone === "sidebar" ? "text-white/80 dark:text-muted" : "text-muted"
+            } ${open ? "rotate-180" : ""}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"

@@ -1,27 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import GlowCard from "@/components/ui/GlowCard";
+import {
+  BentoBarChart,
+  BentoFocusCard,
+  BentoKpiCard,
+  BentoSemiGauge,
+} from "@/components/dashboard/BentoWidgets";
 import GlowButton from "@/components/ui/GlowButton";
-import { CountUp, ProgressRing } from "@/components/ui/Motion";
 import { formatCountdown, useLiveDashboard } from "@/lib/hooks/useLiveDashboard";
 
-// Live section header with pulsing green indicator dot.
+// Subtle refresh bar above live bento dashboard metrics.
 function LiveHeader({ title, onRefresh }: { title: string; onRefresh: () => void }) {
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-2.5">
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
-        </span>
-        <span className="text-xs font-bold uppercase tracking-wider text-success">Live</span>
-        <h2 className="font-serif text-lg font-bold text-main">{title}</h2>
-      </div>
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="font-sans text-sm font-semibold text-muted">{title}</h2>
       <button
         type="button"
         onClick={onRefresh}
-        className="text-xs font-semibold text-muted hover:text-primary transition"
+        className="rounded-full border border-border bg-surface px-3.5 py-1 text-xs font-semibold text-muted transition hover:border-primary/40 hover:text-primary"
       >
         Refresh
       </button>
@@ -29,13 +26,20 @@ function LiveHeader({ title, onRefresh }: { title: string; onRefresh: () => void
   );
 }
 
-// Skeleton placeholder grid while live data is loading.
+// Skeleton placeholder bento grid while live data is loading.
 function LiveSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-32 animate-pulse rounded-2xl border border-border bg-surface-2/60 p-5" />
-      ))}
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-36 animate-pulse rounded-[24px] border border-border bg-surface-2/60 p-5" />
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="h-64 animate-pulse rounded-[24px] border border-border bg-surface-2/60 lg:col-span-5" />
+        <div className="h-64 animate-pulse rounded-[24px] border border-border bg-surface-2/60 lg:col-span-4" />
+        <div className="h-64 animate-pulse rounded-[24px] border border-border bg-surface-2/60 lg:col-span-3" />
+      </div>
     </div>
   );
 }
@@ -43,12 +47,12 @@ function LiveSkeleton() {
 // Error banner with retry button when live dashboard fails to load.
 function LiveError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="flex items-center justify-between rounded-2xl border border-danger/30 bg-danger-subtle/40 p-4 text-sm text-danger">
-      <span>Live updates paused: {message}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-danger/30 bg-danger-subtle/50 p-4 text-sm text-danger">
+      <span>Live overview unavailable: {message}</span>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+        className="rounded-full bg-danger px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
       >
         Retry
       </button>
@@ -68,7 +72,7 @@ interface StudentDashboardData {
   pending_enrollments: number;
 }
 
-// Live cards for the Student dashboard.
+// Live bento KPI cards for the Student dashboard.
 export function StudentLiveCards() {
   const { data, loading, error, now, refresh } = useLiveDashboard<StudentDashboardData>("student");
 
@@ -81,96 +85,78 @@ export function StudentLiveCards() {
       ? Math.round((data.continue_learning.completed_lessons / data.continue_learning.total_lessons) * 100)
       : 0;
 
-  const deadlineDays = data.next_deadline
-    ? (new Date(data.next_deadline.due_at).getTime() - now) / 86400000
-    : 99;
-  const deadlineUrgency =
-    deadlineDays < 2 ? "text-danger" : deadlineDays < 5 ? "text-warning" : "text-success";
-
   return (
     <section className="space-y-4">
-      <LiveHeader title="Real-Time Study Pulse" onRefresh={refresh} />
+      <LiveHeader title="Study pulse" onRefresh={refresh} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Next Deadline */}
-        <Link href={data.next_deadline ? `/student/assignments/${data.next_deadline.id}` : "/student/assignments"}>
-          <GlowCard glowColor={deadlineDays < 2 ? "subtle" : "blue"} className="h-full">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Next Deadline</p>
-            {data.next_deadline ? (
-              <>
-                <p className={`mt-2 font-mono text-2xl font-extrabold ${deadlineUrgency}`}>
-                  {formatCountdown(data.next_deadline.due_at, now)}
-                </p>
-                <p className="mt-1 truncate text-xs font-medium text-main">{data.next_deadline.title}</p>
-              </>
-            ) : (
-              <p className="mt-3 text-sm text-muted">All caught up!</p>
-            )}
-          </GlowCard>
-        </Link>
+        <BentoKpiCard
+          featured
+          label="Weekly Study Goal"
+          valueNode={
+            <span>
+              {data.week_minutes}
+              <span className="ml-1.5 text-base font-medium opacity-80">/ {data.weekly_goal}m</span>
+            </span>
+          }
+          badgeText={`${goalPct}%`}
+          caption={`${data.streak_days}d streak`}
+          href="/student/planner"
+        />
 
-        {/* Next Study Session */}
-        <Link href={data.next_session ? `/student/planner/sessions/${data.next_session.id}` : "/student/planner/new"}>
-          <GlowCard glowColor="brown" className="h-full">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Next Study Session</p>
-            {data.next_session ? (
-              <>
-                <p className="mt-2 font-mono text-2xl font-extrabold text-primary">
-                  {formatCountdown(data.next_session.planned_start, now)}
-                </p>
-                <p className="mt-1 truncate text-xs text-muted">
-                  {data.next_session.method_name ?? "Focus"} &middot; Start &rarr;
-                </p>
-              </>
-            ) : (
-              <p className="mt-3 text-sm text-muted">No session planned</p>
-            )}
-          </GlowCard>
-        </Link>
+        <BentoKpiCard
+          label="Next Deadline"
+          valueNode={
+            <span className="font-mono text-2xl sm:text-3xl">
+              {data.next_deadline ? formatCountdown(data.next_deadline.due_at, now) : "Caught up"}
+            </span>
+          }
+          caption={data.next_deadline ? data.next_deadline.title : "No pending assignments"}
+          href={data.next_deadline ? `/student/assignments/${data.next_deadline.id}` : "/student/assignments"}
+        />
 
-        {/* Weekly Study Goal Ring */}
-        <Link href="/student/planner">
-          <GlowCard className="flex items-center justify-between h-full">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Weekly Goal</p>
-              <p className="mt-2 font-serif text-2xl font-extrabold text-main">
-                <CountUp value={data.week_minutes} /> <span className="text-xs font-normal text-muted">/ {data.weekly_goal}m</span>
-              </p>
-              <p className="mt-1 text-xs text-muted">Streak: {data.streak_days} days 🔥</p>
-            </div>
-            <ProgressRing percentage={goalPct} size={60} strokeWidth={6} />
-          </GlowCard>
-        </Link>
+        <BentoKpiCard
+          label="Next Study Session"
+          valueNode={
+            <span className="font-mono text-2xl sm:text-3xl">
+              {data.next_session ? formatCountdown(data.next_session.planned_start, now) : "None"}
+            </span>
+          }
+          caption={
+            data.next_session
+              ? `${data.next_session.method_name ?? "Focus"} · ${data.next_session.planned_minutes}m`
+              : "Schedule a focus block"
+          }
+          href={data.next_session ? `/student/planner/sessions/${data.next_session.id}` : "/student/planner/new"}
+        />
 
-        {/* Missed Sessions / Grades */}
-        <Link href={data.missed_sessions > 0 ? "/student/planner" : "/student/assignments"}>
-          <GlowCard glowColor={data.missed_sessions > 0 ? "subtle" : "blue"} className="h-full">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {data.missed_sessions > 0 ? "Missed Sessions" : "New Grades (7d)"}
-            </p>
-            <p className={`mt-2 font-serif text-3xl font-extrabold ${data.missed_sessions > 0 ? "text-danger" : "text-success"}`}>
-              <CountUp value={data.missed_sessions > 0 ? data.missed_sessions : data.new_grades} />
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {data.missed_sessions > 0
-                ? "Tap to reschedule"
-                : `${data.pending_enrollments} pending enrollments`}
-            </p>
-          </GlowCard>
-        </Link>
+        <BentoKpiCard
+          label={data.missed_sessions > 0 ? "Missed Sessions" : "New Grades (7d)"}
+          value={data.missed_sessions > 0 ? data.missed_sessions : data.new_grades}
+          caption={
+            data.missed_sessions > 0
+              ? "Open planner to reschedule"
+              : `${data.pending_enrollments} pending enrollments`
+          }
+          href={data.missed_sessions > 0 ? "/student/planner" : "/student/grades"}
+        />
       </div>
 
       {data.continue_learning && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">Continue Learning</p>
-            <p className="font-serif text-base font-bold text-main">{data.continue_learning.course_title}</p>
-            <p className="text-xs text-muted">
-              {data.continue_learning.completed_lessons} of {data.continue_learning.total_lessons} lessons ({continuePct}%)
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-border bg-surface p-5 shadow-sm">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-primary">Continue learning</p>
+            <p className="mt-0.5 truncate font-serif text-lg font-bold text-main">
+              {data.continue_learning.course_title}
+            </p>
+            <p className="mt-0.5 text-xs text-muted tabular-nums">
+              {data.continue_learning.completed_lessons} of {data.continue_learning.total_lessons} lessons completed ({continuePct}%)
             </p>
           </div>
           <Link href={`/student/courses/${data.continue_learning.course_id}`}>
-            <GlowButton variant="primary" size="sm">Resume &rarr;</GlowButton>
+            <GlowButton variant="primary" size="sm">
+              Resume course &rarr;
+            </GlowButton>
           </Link>
         </div>
       )}
@@ -187,53 +173,88 @@ interface InstructorDashboardData {
   courses_by_status: { draft: number; published: number; archived: number };
 }
 
-// Live cards for the Instructor dashboard.
+// Live bento KPI + analytics cards for the Instructor dashboard.
 export function InstructorLiveCards() {
   const { data, loading, error, refresh } = useLiveDashboard<InstructorDashboardData>("instructor");
 
   if (loading) return <LiveSkeleton />;
   if (error || !data) return <LiveError message={error ?? "No data"} onRetry={refresh} />;
 
+  const totalCourses =
+    data.courses_by_status.published + data.courses_by_status.draft + data.courses_by_status.archived;
+  const publishedPct = totalCourses > 0 ? Math.round((data.courses_by_status.published / totalCourses) * 100) : 0;
+
   return (
     <section className="space-y-4">
-      <LiveHeader title="Live Teaching Overview" onRefresh={refresh} />
+      <LiveHeader title="Teaching overview" onRefresh={refresh} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <GlowCard glowColor={data.waiting_grading > 0 ? "subtle" : "blue"}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Waiting for Grading</p>
-          <p className={`mt-2 font-serif text-3xl font-extrabold ${data.waiting_grading > 0 ? "text-warning" : "text-main"}`}>
-            <CountUp value={data.waiting_grading} />
-          </p>
-          <p className="mt-1 text-xs text-muted">{data.late_submissions} late submissions</p>
-        </GlowCard>
+        <BentoKpiCard
+          featured
+          label="Active Students"
+          value={data.total_students}
+          badgeText={data.latest_avg_score !== null ? `${data.latest_avg_score}%` : undefined}
+          caption={data.latest_avg_score !== null ? "Latest graded average" : "No graded work yet"}
+        />
 
-        <GlowCard glowColor="brown">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Pending Enrollments</p>
-          <p className="mt-2 font-serif text-3xl font-extrabold text-accent">
-            <CountUp value={data.pending_enrollments} />
-          </p>
-          <p className="mt-1 text-xs text-muted">Awaiting your approval</p>
-        </GlowCard>
+        <BentoKpiCard
+          label="Waiting for Grading"
+          value={data.waiting_grading}
+          caption={`${data.late_submissions} late submissions`}
+        />
 
-        <GlowCard>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Active Students</p>
-          <p className="mt-2 font-serif text-3xl font-extrabold text-primary">
-            <CountUp value={data.total_students} />
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            Latest avg: {data.latest_avg_score !== null ? `${data.latest_avg_score}%` : "N/A"}
-          </p>
-        </GlowCard>
+        <BentoKpiCard
+          label="Pending Enrollments"
+          value={data.pending_enrollments}
+          caption="Awaiting your approval"
+        />
 
-        <GlowCard>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Courses by Status</p>
-          <p className="mt-2 font-serif text-2xl font-extrabold text-main">
-            {data.courses_by_status.published} Published
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            {data.courses_by_status.draft} draft &middot; {data.courses_by_status.archived} archived
-          </p>
-        </GlowCard>
+        <BentoKpiCard
+          label="Published Courses"
+          value={data.courses_by_status.published}
+          caption={`${data.courses_by_status.draft} draft · ${data.courses_by_status.archived} archived`}
+          href="/instructor/courses/new"
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <BentoBarChart
+            title="Course & Grading Breakdown"
+            subtitle="Live counts across your classes"
+            items={[
+              { label: "Pub", value: data.courses_by_status.published, highlight: "primary" },
+              { label: "Draft", value: data.courses_by_status.draft, highlight: "focus" },
+              { label: "Arch", value: data.courses_by_status.archived, highlight: "dark" },
+              { label: "Grade", value: data.waiting_grading, highlight: "primary" },
+              { label: "Enroll", value: data.pending_enrollments, highlight: "focus" },
+              { label: "Late", value: data.late_submissions, highlight: "dark" },
+            ]}
+          />
+        </div>
+
+        <div className="lg:col-span-4">
+          <BentoSemiGauge
+            title="Course Readiness"
+            percentage={publishedPct}
+            centerLabel="Published"
+            segments={[
+              { label: "Published", value: data.courses_by_status.published, tone: "primary" },
+              { label: "Draft", value: data.courses_by_status.draft, tone: "dark" },
+              { label: "Archived", value: data.courses_by_status.archived, tone: "hatch" },
+            ]}
+          />
+        </div>
+
+        <div className="lg:col-span-3">
+          <BentoFocusCard
+            label="Latest Avg Score"
+            value={data.latest_avg_score !== null ? `${data.latest_avg_score}%` : "—"}
+            sublabel={`${data.waiting_grading} submissions waiting review`}
+            actionHref="/instructor/courses/new"
+            actionLabel="Create course"
+          />
+        </div>
       </div>
     </section>
   );
@@ -250,57 +271,96 @@ interface AdminDashboardData {
   sessions_today: number;
 }
 
-// Live cards for the Admin dashboard.
-export function AdminLiveCards() {
+// Live bento KPI + analytics cards for the Admin dashboard.
+export function AdminLiveCards({ pendingApplications = 0 }: { pendingApplications?: number }) {
   const { data, loading, error, refresh } = useLiveDashboard<AdminDashboardData>("admin");
 
   if (loading) return <LiveSkeleton />;
   if (error || !data) return <LiveError message={error ?? "No data"} onRetry={refresh} />;
 
-  const totalUsers = data.users_by_role.student + data.users_by_role.instructor + data.users_by_role.admin;
+  const totalUsers =
+    data.users_by_role.student + data.users_by_role.instructor + data.users_by_role.admin;
+  const totalCourses =
+    data.courses_by_status.published + data.courses_by_status.draft + data.courses_by_status.archived;
+  const publishedPct =
+    totalCourses > 0 ? Math.round((data.courses_by_status.published / totalCourses) * 100) : 0;
 
   return (
     <section className="space-y-4">
-      <LiveHeader title="Platform Live Telemetry" onRefresh={refresh} />
+      <LiveHeader title="Platform overview" onRefresh={refresh} />
 
+      {/* Top 4-card Donezo bento KPI row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <GlowCard>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Total Users</p>
-          <p className="mt-2 font-serif text-3xl font-extrabold text-primary">
-            <CountUp value={totalUsers} />
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            +{data.new_signups_week} this week &middot; {data.suspended_accounts} suspended
-          </p>
-        </GlowCard>
+        <BentoKpiCard
+          featured
+          label="Total Users"
+          value={totalUsers}
+          badgeText={`+${data.new_signups_week}`}
+          caption="Joined this week"
+          href="/admin"
+        />
 
-        <GlowCard glowColor="brown">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Courses</p>
-          <p className="mt-2 font-serif text-3xl font-extrabold text-accent">
-            <CountUp value={data.courses_by_status.published} />
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            {data.courses_by_status.draft} draft &middot; {data.courses_by_status.archived} archived
-          </p>
-        </GlowCard>
+        <BentoKpiCard
+          label="Published Courses"
+          value={data.courses_by_status.published}
+          caption={`${data.courses_by_status.draft} draft · ${data.courses_by_status.archived} archived`}
+          href="/admin/courses"
+        />
 
-        <GlowCard>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Enrollments</p>
-          <p className="mt-2 font-serif text-3xl font-extrabold text-success">
-            <CountUp value={data.active_enrollments} />
-          </p>
-          <p className="mt-1 text-xs text-muted">{data.pending_enrollments} pending requests</p>
-        </GlowCard>
+        <BentoKpiCard
+          label="Active Enrollments"
+          value={data.active_enrollments}
+          caption={`${data.pending_enrollments} pending requests`}
+          href="/admin/courses"
+        />
 
-        <GlowCard>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Activity Today</p>
-          <p className="mt-2 font-serif text-3xl font-extrabold text-main">
-            <CountUp value={data.submissions_today + data.sessions_today} />
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            {data.submissions_today} submissions &middot; {data.sessions_today} sessions
-          </p>
-        </GlowCard>
+        <BentoKpiCard
+          label="Pending Instructors"
+          value={pendingApplications}
+          caption={`${data.suspended_accounts} suspended accounts`}
+          href="/admin/applications"
+        />
+      </div>
+
+      {/* Bento analytics row */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <BentoBarChart
+            title="Account & Activity Mix"
+            subtitle="Live counts from your database"
+            items={[
+              { label: "Stud", value: data.users_by_role.student, highlight: "primary" },
+              { label: "Instr", value: data.users_by_role.instructor, highlight: "dark" },
+              { label: "Admin", value: data.users_by_role.admin, highlight: "focus" },
+              { label: "Susp", value: data.suspended_accounts, highlight: "dark" },
+              { label: "Subm", value: data.submissions_today, highlight: "primary" },
+              { label: "Sess", value: data.sessions_today, highlight: "focus" },
+            ]}
+          />
+        </div>
+
+        <div className="lg:col-span-4">
+          <BentoSemiGauge
+            title="Course Status"
+            percentage={publishedPct}
+            centerLabel="Published"
+            segments={[
+              { label: "Published", value: data.courses_by_status.published, tone: "primary" },
+              { label: "Draft", value: data.courses_by_status.draft, tone: "dark" },
+              { label: "Archived", value: data.courses_by_status.archived, tone: "hatch" },
+            ]}
+          />
+        </div>
+
+        <div className="lg:col-span-3">
+          <BentoFocusCard
+            label="Activity Today"
+            value={String(data.submissions_today + data.sessions_today)}
+            sublabel={`${data.submissions_today} submissions · ${data.sessions_today} sessions`}
+            actionHref="/admin/applications"
+            actionLabel={pendingApplications > 0 ? `Review ${pendingApplications} pending` : "Open applications"}
+          />
+        </div>
       </div>
     </section>
   );

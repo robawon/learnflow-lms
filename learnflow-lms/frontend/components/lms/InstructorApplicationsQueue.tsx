@@ -191,7 +191,7 @@ export default function InstructorApplicationsQueue({
                   type="button"
                   onClick={() => void handleSelect(item)}
                   className={`w-full text-left p-4 transition hover:bg-surface-2/60 ${
-                    isSelected ? "bg-primary-subtle/50 border-l-4 border-l-primary" : ""
+                    isSelected ? "bg-primary-subtle/60 ring-1 ring-inset ring-primary/30" : ""
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">

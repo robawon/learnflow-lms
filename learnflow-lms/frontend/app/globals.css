@@ -107,9 +107,9 @@
     @apply w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-main placeholder-muted/65 transition-all duration-150 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 hover:border-primary/30;
   }
 
-  /* Responsive card with smooth surface tone and hairline border */
+  /* Responsive bento card with soft radius, clean surface tone, and hairline border */
   .card {
-    @apply rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all duration-200 hover:shadow-card;
+    @apply rounded-[24px] border border-border bg-surface p-6 shadow-sm transition-all duration-200 hover:shadow-card;
   }
 
   /* Status badge base */
@@ -129,6 +129,21 @@
     background-image:
       radial-gradient(circle at 68% 45%, rgba(28, 72, 184, 0.38) 0%, rgba(10, 26, 74, 0.18) 38%, transparent 66%),
       radial-gradient(circle at 14% 18%, rgba(20, 62, 160, 0.22) 0%, transparent 44%);
+  }
+  .bento-hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 4px,
+      rgb(var(--color-muted) / 0.22) 4px,
+      rgb(var(--color-muted) / 0.22) 6px
+    );
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }
 
