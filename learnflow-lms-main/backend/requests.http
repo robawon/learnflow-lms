@@ -1,0 +1,236 @@
+@baseUrl = http://localhost:4000/api/v1
+@token = YOUR_SUPABASE_ACCESS_TOKEN
+@adminToken = YOUR_ADMIN_ACCESS_TOKEN
+
+### Health
+GET {{baseUrl}}/health
+
+### Current User Profile & Status
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### Update Current User Profile
+PATCH {{baseUrl}}/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "full_name": "Alex Morgan",
+  "department": "Computer Science",
+  "bio": "Focused on distributed systems and study science."
+}
+
+### Get My Instructor Application
+GET {{baseUrl}}/me/instructor-application
+Authorization: Bearer {{token}}
+
+### Attach CV PDF to Pending Instructor Application
+PATCH {{baseUrl}}/me/instructor-application/cv
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "cv_path": "00000000-0000-0000-0000-000000000000/1700000000-cv.pdf"
+}
+
+### Reapply After Rejection
+POST {{baseUrl}}/me/instructor-application/reapply
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "institution": "Addis Ababa University",
+  "department": "Software Engineering",
+  "qualifications": "MSc Software Engineering, 4 years lecturing",
+  "bio": "Updated teaching portfolio with sample syllabus.",
+  "reason": "Want to teach introductory algorithms."
+}
+
+### Admin: List Instructor Applications
+GET {{baseUrl}}/admin/instructor-applications?status=pending&page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Admin: Pending Applications Count
+GET {{baseUrl}}/admin/instructor-applications/count
+Authorization: Bearer {{adminToken}}
+
+### Admin: Approve or Reject Instructor Application
+PATCH {{baseUrl}}/admin/instructor-applications/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "decision": "approved",
+  "note": "Verified academic credentials."
+}
+
+### Public Courses (paginated + filtered)
+GET {{baseUrl}}/courses?q=&page=1&pageSize=12&sort=newest
+
+### Instructor Courses
+GET {{baseUrl}}/courses/mine?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Course Details
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000
+
+### Create Course (Active Instructor)
+POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Introduction to TypeScript",
+  "category": "Computer Science",
+  "enrollment": "open"
+}
+
+### Enroll in Course (Active Student)
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/enroll
+Authorization: Bearer {{token}}
+
+### Signed Upload URL
+POST {{baseUrl}}/files/signed-upload
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bucket": "instructor-cvs",
+  "fileName": "curriculum-vitae.pdf"
+}
+
+### Signed Download URL
+POST {{baseUrl}}/files/signed-download
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bucket": "instructor-cvs",
+  "path": "00000000-0000-0000-0000-000000000000/1700000000-cv.pdf"
+}
+
+### Update Lesson
+PATCH {{baseUrl}}/courses/lessons/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Updated Lesson Title",
+  "required": true
+}
+
+### Course Gradebook
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/gradebook
+Authorization: Bearer {{token}}
+
+### Student My Assignments & Grades
+GET {{baseUrl}}/me/assignments?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Student Grades Transcript
+GET {{baseUrl}}/me/grades
+Authorization: Bearer {{token}}
+
+### Course Announcements
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/announcements?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Post Course Announcement
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/announcements
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Midterm Exam Reminder",
+  "body": "Review Modules 1 through 3 before Friday."
+}
+
+### Notifications Inbox
+GET {{baseUrl}}/me/notifications?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Unread Notification Count
+GET {{baseUrl}}/me/notifications/count
+Authorization: Bearer {{token}}
+
+### List Course Quizzes
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/quizzes?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Start Quiz Attempt
+POST {{baseUrl}}/quizzes/00000000-0000-0000-0000-000000000000/attempts
+Authorization: Bearer {{token}}
+
+### List Course Discussions
+GET {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/discussions?page=1&pageSize=30
+Authorization: Bearer {{token}}
+
+### List Study Groups
+GET {{baseUrl}}/study-groups?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Issue Course Certificate (Student)
+POST {{baseUrl}}/courses/00000000-0000-0000-0000-000000000000/certificate
+Authorization: Bearer {{token}}
+
+### Verify Certificate Code (Public)
+GET {{baseUrl}}/certificates/verify/LF-ABC123DEF4
+
+### List Study Methods
+GET {{baseUrl}}/study-methods?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Suggest Study Methods
+POST {{baseUrl}}/suggest
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "courseKind": "problem_solving",
+  "assessment": "midterm",
+  "daysLeft": 4,
+  "confidence": 2,
+  "lastQuizScore": 65,
+  "sessionMinutes": 60
+}
+
+### List My Study Sessions
+GET {{baseUrl}}/me/study-sessions?page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### Create Study Session
+POST {{baseUrl}}/me/study-sessions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Practice Recursion Problems",
+  "planned_start": "2026-12-20T18:00:00Z",
+  "planned_minutes": 60,
+  "confidence": 3,
+  "method_id": "auto"
+}
+
+### Study Tasks & Preferences
+GET {{baseUrl}}/me/study-tasks?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+GET {{baseUrl}}/me/planner-preferences
+Authorization: Bearer {{token}}
+
+### Study Availability Windows
+GET {{baseUrl}}/me/study-availability?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+POST {{baseUrl}}/me/study-availability
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "weekday": 1,
+  "start_time": "18:00",
+  "end_time": "20:00"
+}
+
+
+

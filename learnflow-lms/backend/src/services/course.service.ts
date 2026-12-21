@@ -99,7 +99,7 @@ export class CourseService {
         throw new AppError(
           403,
           "COURSES_RLS_BLOCKED",
-          "Could not create course due to database row-level security. Ensure your account role is active instructor/admin and run supabase/12_fix_courses_rls_and_switcher.sql in Supabase SQL Editor."
+          "Could not create course because your Supabase database RLS policy rejected the insert. Run supabase/13_complete_admin_courses_switcher_fix.sql once in Supabase SQL Editor and retry."
         );
       }
       throw mapSupabaseError(error, "Could not create course");

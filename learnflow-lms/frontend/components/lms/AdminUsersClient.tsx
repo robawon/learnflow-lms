@@ -172,8 +172,8 @@ export default function AdminUsersClient({
           <p>
             Showing <strong className="tabular-nums">{meta.total}</strong> of{" "}
             <strong className="tabular-nums">{dashboardTotalUsers}</strong> registered accounts. Run{" "}
-            <span className="font-mono text-xs font-semibold">supabase/11_admin_list_all_users.sql</span>{" "}
-            in Supabase SQL Editor to backfill missing profiles and unlock the full admin list.
+            <span className="font-mono text-xs font-semibold">supabase/13_complete_admin_courses_switcher_fix.sql</span>{" "}
+            once in Supabase SQL Editor to backfill any missing profiles and permanently unlock the full admin list.
           </p>
           <button
             type="button"

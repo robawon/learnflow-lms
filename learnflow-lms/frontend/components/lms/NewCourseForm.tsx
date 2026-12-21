@@ -54,7 +54,7 @@ export default function NewCourseForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card max-w-2xl space-y-5">
+    <form onSubmit={handleSubmit} className="card w-full space-y-5">
       <Flash error={error} />
       <CourseFields />
       <div className="flex items-center gap-3 pt-2">

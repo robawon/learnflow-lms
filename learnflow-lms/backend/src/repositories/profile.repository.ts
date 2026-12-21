@@ -155,10 +155,73 @@ export class ProfileRepository {
     const coreCols = "id, full_name, email, role, status, avatar_url, created_at";
 
     const first = await runList(fullCols);
-    if (this.isMissingColumnError(first.error)) {
-      return runList(coreCols);
+    const tableRes = this.isMissingColumnError(first.error) ? await runList(coreCols) : first;
+
+    // Fallback: when admin_list_users RPC is not installed yet and an older profiles RLS policy
+    // hides other users, merge real profile rows returned by the existing admin-only get_admin_dashboard RPC.
+    try {
+      const dashRes = await supabase.rpc("get_admin_dashboard");
+      const dash = dashRes.data as
+        | {
+            users_by_role?: { student?: number; instructor?: number; admin?: number };
+            recent_signups?: Array<Partial<Profile>>;
+          }
+        | null;
+
+      if (!dashRes.error && dash && Array.isArray(dash.recent_signups)) {
+        const tableRows = (tableRes.data as unknown as Profile[] | null) ?? [];
+        const totalExpected =
+          Number(dash.users_by_role?.student ?? 0) +
+          Number(dash.users_by_role?.instructor ?? 0) +
+          Number(dash.users_by_role?.admin ?? 0);
+
+        if (tableRes.error || (totalExpected > tableRows.length && dash.recent_signups.length > tableRows.length)) {
+          const byId = new Map<string, Profile>();
+          for (const row of tableRows) {
+            if (row?.id) byId.set(row.id, row);
+          }
+          for (const raw of dash.recent_signups) {
+            if (!raw?.id || byId.has(raw.id)) continue;
+            byId.set(raw.id, {
+              id: raw.id,
+              full_name: raw.full_name ?? raw.email ?? "Unnamed user",
+              email: raw.email ?? null,
+              role: (raw.role ?? "student") as UserRole,
+              status: (raw.status ?? "active") as AccountStatus,
+              requested_role: raw.requested_role ?? (raw.role === "instructor" ? "instructor" : "student"),
+              department: raw.department ?? null,
+              study_year: raw.study_year ?? null,
+              bio: raw.bio ?? null,
+              avatar_url: raw.avatar_url ?? null,
+              created_at: raw.created_at ?? new Date().toISOString(),
+            });
+          }
+
+          let merged = Array.from(byId.values());
+          if (rpcRole) {
+            merged = merged.filter((u) => u.role === rpcRole);
+          }
+          if (rpcStatus) {
+            merged = merged.filter((u) => u.status === rpcStatus);
+          }
+          if (safeSearch) {
+            const needle = safeSearch.toLowerCase();
+            merged = merged.filter(
+              (u) =>
+                (u.full_name ?? "").toLowerCase().includes(needle) ||
+                (u.email ?? "").toLowerCase().includes(needle)
+            );
+          }
+          merged.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+          const paged = merged.slice(from, to + 1);
+          return { data: paged, count: merged.length, error: null };
+        }
+      }
+    } catch {
+      // Ignore fallback errors and return the direct table query result.
     }
-    return first;
+
+    return tableRes;
   }
 
   // Admin: updates a user's role.

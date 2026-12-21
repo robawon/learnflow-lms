@@ -1,0 +1,129 @@
+/* Tailwind base, component and utility layers */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Space-separated RGB channels for light (cream/blue/brown) and dark (espresso/blue/warm-accent) themes.
+   This enables Tailwind CSS 3 alpha modifiers (e.g. bg-primary/20, border-primary/40) to work seamlessly. */
+:root {
+  --color-bg: 247 243 238;          /* #f7f3ee cream */
+  --color-surface: 255 255 255;      /* #ffffff */
+  --color-surface-2: 241 235 227;    /* #f1ebe3 */
+  --color-text: 31 26 23;            /* #1f1a17 */
+  --color-muted: 107 95 85;          /* #6b5f55 */
+  --color-primary: 10 102 194;       /* #0a66c2 */
+  --color-primary-hover: 8 78 150;   /* #084e96 */
+  --color-primary-subtle: 230 240 250; /* #e6f0fa */
+  --color-accent: 122 82 51;         /* #7a5233 */
+  --color-accent-hover: 99 63 38;    /* #633f26 */
+  --color-accent-subtle: 245 236 228; /* #f5ece4 */
+  --color-border: 231 220 207;       /* #e7dccf */
+  --color-border-subtle: 240 230 220; /* #f0e6dc */
+  --color-success: 22 163 74;        /* #16a34a */
+  --color-success-subtle: 220 252 231; /* #dcfce7 */
+  --color-warning: 245 158 11;       /* #f59e0b */
+  --color-warning-subtle: 254 243 199; /* #fef3c7 */
+  --color-danger: 220 38 38;         /* #dc2626 */
+  --color-danger-subtle: 254 226 226; /* #fee2e2 */
+}
+
+.dark {
+  --color-bg: 23 18 14;              /* #17120e espresso */
+  --color-surface: 35 28 22;         /* #231c16 */
+  --color-surface-2: 45 36 28;       /* #2d241c */
+  --color-text: 243 235 227;         /* #f3ebe3 */
+  --color-muted: 183 168 152;        /* #b7a898 */
+  --color-primary: 77 163 255;       /* #4da3ff */
+  --color-primary-hover: 117 184 255; /* #75b8ff */
+  --color-primary-subtle: 23 42 62;  /* #172a3e */
+  --color-accent: 200 155 109;       /* #c89b6d */
+  --color-accent-hover: 218 181 143; /* #dab58f */
+  --color-accent-subtle: 56 44 34;   /* #382c22 */
+  --color-border: 58 46 36;          /* #3a2e24 */
+  --color-border-subtle: 45 36 28;   /* #2d241c */
+  --color-success: 34 197 94;        /* #22c55e */
+  --color-success-subtle: 20 56 32;  /* #143820 */
+  --color-warning: 251 191 36;       /* #fbbf24 */
+  --color-warning-subtle: 58 42 16;  /* #3a2a10 */
+  --color-danger: 239 68 68;         /* #ef4444 */
+  --color-danger-subtle: 61 20 20;   /* #3d1414 */
+}
+
+/* Base styles: fonts, background color and typography smoothing */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg text-main antialiased font-sans transition-colors duration-200;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif text-main tracking-tight;
+  }
+  /* Plain CSS selection styles instead of fragile @apply selection:... */
+  ::selection {
+    background-color: rgb(var(--color-primary) / 0.2);
+    color: rgb(var(--color-primary));
+  }
+}
+
+/* Reusable modern component utilities */
+@layer components {
+  /* Solid primary pill/button */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-primary-hover hover:shadow-md active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Outlined pill button */
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-main transition-all duration-200 hover:border-primary/40 hover:bg-surface-2 hover:text-primary active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Warm accent button */
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-accent-hover hover:shadow-md active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-accent/40;
+  }
+
+  /* Destructive text action button */
+  .btn-danger {
+    @apply inline-flex items-center justify-center text-sm font-medium text-danger hover:underline focus:outline-none;
+  }
+
+  /* Polished text inputs, selects and textareas */
+  .input {
+    @apply w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-main placeholder-muted/60 transition-all duration-150 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 hover:border-border/80;
+  }
+
+  /* Responsive card with smooth surface tone and border */
+  .card {
+    @apply rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all duration-200 hover:shadow-card;
+  }
+
+  /* Status badge with traffic light & category support */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider;
+  }
+}
+
+/* Custom pattern overlay utilities placed in @layer utilities */
+@layer utilities {
+  .mesh-gradient-hero {
+    background-image: 
+      radial-gradient(circle at 10% 20%, rgb(var(--color-primary) / 0.08) 0%, transparent 40%),
+      radial-gradient(circle at 90% 80%, rgb(var(--color-accent) / 0.08) 0%, transparent 40%);
+  }
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

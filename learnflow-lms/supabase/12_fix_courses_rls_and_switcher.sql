@@ -220,10 +220,6 @@ set search_path = public as $$
   from public.linked_accounts la
   join public.profiles p on p.id = la.linked_user_id
   where la.owner_user_id = auth.uid()
-    and (
-      public.current_role_is('admin')
-      or p.role <> 'admin'
-    )
   order by la.last_verified_at desc, la.created_at desc;
 $$;
 
@@ -260,10 +256,6 @@ set search_path = public as $$
   join public.profiles p on p.id = la.linked_user_id
   where la.owner_user_id = auth.uid()
     and la.linked_user_id = p_linked_user_id
-    and (
-      public.current_role_is('admin')
-      or p.role <> 'admin'
-    )
   limit 1;
 $$;
 
