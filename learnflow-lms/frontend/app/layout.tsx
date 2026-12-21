@@ -1,5 +1,6 @@
 import "./globals.css";
 import type { Metadata } from "next";
+import MagicButtonTracker from "@/components/ui/MagicButtonTracker";
 
 // Page title and description
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-screen bg-bg text-main antialiased font-sans flex flex-col">
+        <MagicButtonTracker />
         {children}
       </body>
     </html>

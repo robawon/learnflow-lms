@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { courseRepository } from "../repositories/course.repository";
 import { fileRepository } from "../repositories/file.repository";
 import { enrollmentRepository } from "../repositories/enrollment.repository";
-import { mapSupabaseError, notFound } from "../utils/errors";
+import { AppError, mapSupabaseError, notFound } from "../utils/errors";
 import { buildPaginationMeta } from "../utils/pagination";
 
 export class CourseService {
@@ -94,6 +94,14 @@ export class CourseService {
   async createCourse(supabase: SupabaseClient, instructorId: string, payload: Record<string, unknown>) {
     const { data, error } = await courseRepository.create(supabase, instructorId, payload);
     if (error || !data) {
+      const msg = (error?.message ?? "").toLowerCase();
+      if (error?.code === "42501" || msg.includes("row-level security")) {
+        throw new AppError(
+          403,
+          "COURSES_RLS_BLOCKED",
+          "Could not create course due to database row-level security. Ensure your account role is active instructor/admin and run supabase/12_fix_courses_rls_and_switcher.sql in Supabase SQL Editor."
+        );
+      }
       throw mapSupabaseError(error, "Could not create course");
     }
     return data;

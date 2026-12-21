@@ -52,16 +52,29 @@ export class AccountSwitcherService {
     }
   }
 
-  // Lists live profile metadata for the caller's linked accounts (filtered by RLS + RPC).
-  async listLinkedAccounts(supabase: SupabaseClient): Promise<LinkedAccountRow[]> {
+  // Lists live profile metadata for the caller's linked accounts along with storage mode metadata.
+  // Returns local_fallback instead of throwing 503 when supabase/10_account_switcher.sql has not been run yet.
+  async listLinkedAccountsWithMeta(supabase: SupabaseClient): Promise<{
+    data: LinkedAccountRow[];
+    storage: "database" | "local_fallback";
+  }> {
     const { data, error } = await accountSwitcherRepository.listMyLinkedAccounts(supabase);
     if (error) {
       if (this.isSchemaMissing(error)) {
-        throw this.schemaMissingError();
+        return { data: [], storage: "local_fallback" };
       }
       throw mapSupabaseError(error, "Could not load linked accounts");
     }
-    return (data as LinkedAccountRow[] | null) ?? [];
+    return {
+      data: (data as LinkedAccountRow[] | null) ?? [],
+      storage: "database",
+    };
+  }
+
+  // Lists live profile metadata for the caller's linked accounts (filtered by RLS + RPC).
+  async listLinkedAccounts(supabase: SupabaseClient): Promise<LinkedAccountRow[]> {
+    const { data } = await this.listLinkedAccountsWithMeta(supabase);
+    return data;
   }
 
   // Verifies an existing account's email/password with Supabase Auth and links it to the caller without storing secrets.
@@ -311,11 +324,15 @@ export class AccountSwitcherService {
       throw new AppError(401, "INVALID_CREDENTIALS", GENERIC_CREDENTIAL_ERROR);
     }
 
-    await accountSwitcherRepository.touchLastVerified(
-      callerSupabase,
-      callerProfile.id,
-      target.linked_user_id
-    );
+    try {
+      await accountSwitcherRepository.touchLastVerified(
+        callerSupabase,
+        callerProfile.id,
+        target.linked_user_id
+      );
+    } catch {
+      // Non-blocking timestamp update.
+    }
 
     await this.safeAudit(callerSupabase, {
       actor_user_id: callerProfile.id,
@@ -324,6 +341,8 @@ export class AccountSwitcherService {
       outcome: "success",
       detail: `Switched to role:${target.role}`,
     });
+
+    await verifyClient.auth.signOut({ scope: "local" }).catch(() => null);
 
     return {
       user: {
@@ -338,6 +357,123 @@ export class AccountSwitcherService {
         refresh_token: authData.session.refresh_token,
       },
     };
+  }
+
+  // Verifies target credentials live against Supabase Auth and returns a fresh session + safe profile metadata.
+  // Works even before supabase/10_account_switcher.sql is installed; never stores passwords or tokens.
+  async directSwitchAccount(
+    callerSupabase: SupabaseClient,
+    callerProfile: Profile,
+    payload: { email: string; password: string }
+  ) {
+    const normalizedEmail = payload.email.trim().toLowerCase();
+
+    if (callerProfile.email && callerProfile.email.toLowerCase() === normalizedEmail) {
+      throw badRequest("You are already signed in to this account.");
+    }
+
+    const verifyClient = createUserSupabaseClient();
+    const { data: authData, error: authError } = await verifyClient.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: payload.password,
+    });
+
+    if (authError || !authData.user || !authData.session) {
+      await this.safeAudit(callerSupabase, {
+        actor_user_id: callerProfile.id,
+        action: "switch",
+        outcome: "failed",
+        detail: "Direct credential verification failed",
+      });
+      throw new AppError(401, "INVALID_CREDENTIALS", GENERIC_CREDENTIAL_ERROR);
+    }
+
+    const targetUserId = authData.user.id;
+    const targetClient = createUserSupabaseClient(authData.session.access_token);
+
+    try {
+      if (targetUserId === callerProfile.id) {
+        throw badRequest("You are already signed in to this account.");
+      }
+
+      if (authData.user.email && authData.user.email.toLowerCase() !== normalizedEmail) {
+        await this.safeAudit(callerSupabase, {
+          actor_user_id: callerProfile.id,
+          target_user_id: targetUserId,
+          action: "switch",
+          outcome: "denied",
+          detail: "Verified email mismatch",
+        });
+        throw new AppError(401, "INVALID_CREDENTIALS", GENERIC_CREDENTIAL_ERROR);
+      }
+
+      const targetProfile = await profileRepository.findById(targetClient, targetUserId);
+      if (!targetProfile) {
+        await this.safeAudit(callerSupabase, {
+          actor_user_id: callerProfile.id,
+          target_user_id: targetUserId,
+          action: "switch",
+          outcome: "denied",
+          detail: "Target profile missing",
+        });
+        throw new AppError(401, "INVALID_CREDENTIALS", GENERIC_CREDENTIAL_ERROR);
+      }
+
+      if (targetProfile.status !== "active") {
+        await this.safeAudit(callerSupabase, {
+          actor_user_id: callerProfile.id,
+          target_user_id: targetUserId,
+          action: "switch",
+          outcome: "denied",
+          detail: `Target status is ${targetProfile.status}`,
+        });
+        throw forbidden("Only active, verified accounts can be switched into.");
+      }
+
+      // Non-admin accounts cannot switch into administrator accounts.
+      if (callerProfile.role !== "admin" && targetProfile.role === "admin") {
+        await this.safeAudit(callerSupabase, {
+          actor_user_id: callerProfile.id,
+          target_user_id: targetUserId,
+          action: "switch",
+          outcome: "denied",
+          detail: "Non-admin cannot switch to admin",
+        });
+        throw forbidden("You are not authorized to switch into an administrator account.");
+      }
+
+      // Best-effort touch when switcher DB tables happen to exist.
+      try {
+        await accountSwitcherRepository.touchLastVerified(callerSupabase, callerProfile.id, targetUserId);
+      } catch {
+        // Ignore when switcher migration has not been executed yet.
+      }
+
+      await this.safeAudit(callerSupabase, {
+        actor_user_id: callerProfile.id,
+        target_user_id: targetUserId,
+        action: "switch",
+        outcome: "success",
+        detail: `Direct switch to role:${targetProfile.role}`,
+      });
+
+      return {
+        user: {
+          id: targetProfile.id,
+          email: targetProfile.email ?? normalizedEmail,
+          full_name: targetProfile.full_name,
+          role: targetProfile.role,
+          status: targetProfile.status,
+          avatar_url: targetProfile.avatar_url ?? null,
+        },
+        session: {
+          access_token: authData.session.access_token,
+          refresh_token: authData.session.refresh_token,
+        },
+      };
+    } finally {
+      await verifyClient.auth.signOut({ scope: "local" }).catch(() => null);
+    }
   }
 }
 
