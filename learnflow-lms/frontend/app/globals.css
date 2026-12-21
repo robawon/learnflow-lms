@@ -80,11 +80,115 @@
   }
 }
 
+/* Custom Magic Button traveling border arc, bloom, and cursor-following spotlight */
+@property --magic-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 120deg;
+}
+
+@keyframes magic-spin {
+  to {
+    --magic-angle: 480deg;
+  }
+}
+
+@keyframes magic-shimmer {
+  0%, 100% {
+    background-position: 0% 50%, 100% 30%, 50% 80%;
+  }
+  50% {
+    background-position: 100% 60%, 0% 70%, 60% 20%;
+  }
+}
+
 /* Reusable modern component utilities */
 @layer components {
+  /* Shared luminous traveling border + cursor-following spotlight (keeps all existing LearnFlow colors intact) */
+  .btn,
+  .btn-ghost,
+  .btn-accent,
+  .magic-btn {
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    --mx: 50%;
+    --my: 50%;
+    --magic-angle: 120deg;
+  }
+
+  .btn > *,
+  .btn-ghost > *,
+  .btn-accent > *,
+  .magic-btn > * {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Crisp traveling luminous border crescent matching the Magic button look */
+  .btn::before,
+  .btn-ghost::before,
+  .btn-accent::before,
+  .magic-btn::before {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border-radius: inherit;
+    padding: 1.75px;
+    pointer-events: none;
+    z-index: 1;
+    background: conic-gradient(
+      from var(--magic-angle),
+      rgba(255, 255, 255, 0.98) 0deg,
+      rgb(var(--color-focus) / 0.85) 22deg,
+      rgb(var(--color-primary) / 0.45) 48deg,
+      transparent 95deg,
+      transparent 265deg,
+      rgb(var(--color-primary) / 0.45) 312deg,
+      rgb(var(--color-primary) / 0.98) 342deg,
+      rgba(255, 255, 255, 0.98) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 240ms ease, filter 240ms ease;
+  }
+
+  /* Subtle internal cursor-following spotlight + delicate starlight fleck shimmer */
+  .btn::after,
+  .btn-ghost::after,
+  .btn-accent::after,
+  .magic-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      radial-gradient(
+        circle 78px at var(--mx) var(--my),
+        rgba(255, 255, 255, 0.28) 0%,
+        rgb(var(--color-primary) / 0.16) 40%,
+        transparent 75%
+      ),
+      radial-gradient(circle at 22% 35%, rgba(255, 255, 255, 0.55) 0.7px, transparent 1.6px),
+      radial-gradient(circle at 74% 62%, rgba(255, 255, 255, 0.5) 0.6px, transparent 1.5px),
+      radial-gradient(circle at 48% 28%, rgb(var(--color-focus) / 0.55) 0.7px, transparent 1.6px);
+    background-size: 100% 100%, 140% 140%, 160% 160%, 150% 150%;
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+
   /* Primary pill button: cobalt blue + white in light mode, crisp white + midnight navy in dark mode */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-cta px-5 py-2.5 text-sm font-semibold text-cta-fg shadow-sm transition-all duration-200 hover:bg-cta-hover hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-cta px-5 py-2.5 text-sm font-semibold text-cta-fg shadow-sm transition-all duration-200 hover:bg-cta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   /* Outlined pill button */
@@ -94,7 +198,128 @@
 
   /* Focus accent pill button (amber-copper in light, lime in dark) */
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Idle gentle beam on primary / accent / magic buttons */
+  .btn::before,
+  .btn-accent::before,
+  .magic-btn-primary::before,
+  .magic-btn-accent::before {
+    opacity: 0.72;
+    animation: magic-spin 5.5s linear infinite;
+    filter: drop-shadow(0 0 6px rgb(var(--color-primary) / 0.35));
+  }
+
+  .btn-accent::before,
+  .magic-btn-accent::before {
+    background: conic-gradient(
+      from var(--magic-angle),
+      rgba(255, 255, 255, 0.98) 0deg,
+      rgb(var(--color-focus) / 0.95) 26deg,
+      rgb(var(--color-accent) / 0.45) 54deg,
+      transparent 98deg,
+      transparent 262deg,
+      rgb(var(--color-accent) / 0.45) 308deg,
+      rgb(var(--color-focus) / 0.95) 338deg,
+      rgba(255, 255, 255, 0.98) 360deg
+    );
+    filter: drop-shadow(0 0 6px rgb(var(--color-focus) / 0.42));
+  }
+
+  /* On hover/focus: stop idle spin so the beam follows the cursor angle tightly + blooms softly */
+  .btn:hover::before,
+  .btn:focus-visible::before,
+  .btn-ghost:hover::before,
+  .btn-ghost:focus-visible::before,
+  .btn-accent:hover::before,
+  .btn-accent:focus-visible::before,
+  .magic-btn:hover::before,
+  .magic-btn:focus-visible::before {
+    opacity: 1;
+    animation: none;
+    filter: drop-shadow(0 0 10px rgb(var(--color-primary) / 0.58));
+  }
+
+  .btn-accent:hover::before,
+  .btn-accent:focus-visible::before,
+  .magic-btn-accent:hover::before,
+  .magic-btn-accent:focus-visible::before {
+    filter: drop-shadow(0 0 10px rgb(var(--color-focus) / 0.6));
+  }
+
+  .btn:hover::after,
+  .btn-ghost:hover::after,
+  .btn-accent:hover::after,
+  .magic-btn:hover::after {
+    opacity: 1;
+    animation: magic-shimmer 4s ease-in-out infinite;
+  }
+
+  /* Soft outer bloom halo on hover synced with existing LearnFlow tokens */
+  .btn:hover,
+  .magic-btn-primary:hover {
+    box-shadow:
+      0 0 0 1px rgb(var(--color-primary) / 0.25),
+      0 8px 24px -4px rgb(var(--color-primary) / 0.42),
+      0 0 18px rgb(var(--color-primary) / 0.28);
+  }
+
+  .btn-accent:hover,
+  .magic-btn-accent:hover {
+    box-shadow:
+      0 0 0 1px rgb(var(--color-focus) / 0.35),
+      0 8px 24px -4px rgb(var(--color-focus) / 0.42),
+      0 0 18px rgb(var(--color-focus) / 0.28);
+  }
+
+  .btn-ghost:hover,
+  .magic-btn-ghost:hover {
+    box-shadow:
+      0 0 0 1px rgb(var(--color-primary) / 0.18),
+      0 6px 20px -6px rgb(var(--color-primary) / 0.28);
+  }
+
+  /* Keep disabled buttons quiet and non-glowing */
+  .btn:disabled::before,
+  .btn:disabled::after,
+  .btn-ghost:disabled::before,
+  .btn-ghost:disabled::after,
+  .btn-accent:disabled::before,
+  .btn-accent:disabled::after,
+  .magic-btn:disabled::before,
+  .magic-btn:disabled::after {
+    opacity: 0 !important;
+    animation: none !important;
+  }
+
+  /* Dark mode white-hot crisp rim on solid white CTA buttons */
+  .dark .btn::before,
+  .dark .magic-btn-primary::before {
+    background: conic-gradient(
+      from var(--magic-angle),
+      rgba(255, 255, 255, 1) 0deg,
+      rgb(var(--color-focus) / 0.82) 24deg,
+      rgb(var(--color-primary) / 0.55) 52deg,
+      transparent 100deg,
+      transparent 260deg,
+      rgb(var(--color-primary) / 0.55) 308deg,
+      rgb(var(--color-primary) / 1) 340deg,
+      rgba(255, 255, 255, 1) 360deg
+    );
+  }
+
+  .dark .btn::after,
+  .dark .magic-btn-primary::after {
+    background-image:
+      radial-gradient(
+        circle 82px at var(--mx) var(--my),
+        rgb(var(--color-primary) / 0.26) 0%,
+        rgb(var(--color-focus) / 0.12) 45%,
+        transparent 75%
+      ),
+      radial-gradient(circle at 22% 35%, rgb(var(--color-primary) / 0.45) 0.7px, transparent 1.6px),
+      radial-gradient(circle at 74% 62%, rgb(var(--color-focus) / 0.4) 0.6px, transparent 1.5px);
   }
 
   /* Destructive text action button */

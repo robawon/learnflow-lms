@@ -12,6 +12,12 @@ export const switchAccountSchema = z.object({
   password: z.string().min(1, "Password is required.").max(200),
 });
 
+// Validates payload for live credential-verified account switching without requiring saved DB links.
+export const directSwitchSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address.").max(254),
+  password: z.string().min(1, "Password is required.").max(200),
+});
+
 // Validates path parameter for unlinking a linked account.
 export const linkedUserIdParamSchema = z.object({
   linkedUserId: z.string().uuid("Invalid linked account ID."),

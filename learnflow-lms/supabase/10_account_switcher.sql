@@ -30,7 +30,7 @@ create policy "linked_accounts insert own" on public.linked_accounts
   for insert with check (
     owner_user_id = auth.uid()
     and linked_user_id <> auth.uid()
-    and public.is_active_user()
+    and exists (select 1 from public.profiles where id = auth.uid() and status = 'active')
   );
 
 drop policy if exists "linked_accounts update own" on public.linked_accounts;

@@ -2,11 +2,11 @@ import { NextFunction, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import { accountSwitcherService } from "../services/accountSwitcher.service";
 
-// Controller: lists live profile summaries for the authenticated user's linked accounts.
+// Controller: lists live profile summaries for the authenticated user's linked accounts with storage mode metadata.
 export async function listLinkedAccounts(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    const data = await accountSwitcherService.listLinkedAccounts(req.supabase!);
-    res.json({ data });
+    const result = await accountSwitcherService.listLinkedAccountsWithMeta(req.supabase!);
+    res.json({ data: result.data, meta: { storage: result.storage } });
   } catch (err) {
     next(err);
   }
@@ -40,6 +40,16 @@ export async function unlinkAccount(req: AuthenticatedRequest, res: Response, ne
 export async function switchAccount(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const data = await accountSwitcherService.switchAccount(req.supabase!, req.profile!, req.body);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: verifies credentials live and returns a fresh session without requiring saved DB link tables.
+export async function directSwitchAccount(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await accountSwitcherService.directSwitchAccount(req.supabase!, req.profile!, req.body);
     res.json({ data });
   } catch (err) {
     next(err);

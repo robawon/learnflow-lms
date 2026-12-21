@@ -3,9 +3,64 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { ApiClientError, apiFetch, apiFetchPaginated } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import type { LinkedAccount, Role, SwitchAccountResponse } from "@/lib/types";
+
+type SwitcherStorageMode = "database" | "local_fallback";
+
+// Builds a per-user localStorage key for storing verified account metadata only (never passwords or tokens).
+function getLocalAccountsKey(userEmail?: string | null, userName?: string): string {
+  const owner = (userEmail || userName || "current").trim().toLowerCase();
+  return `learnflow_linked_accounts_${owner}`;
+}
+
+// Reads safe metadata-only linked accounts from localStorage (strips any unexpected fields).
+function readLocalAccounts(storageKey: string): LinkedAccount[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.linked_user_id === "string" && typeof item.email === "string")
+      .map((item) => ({
+        id: String(item.id || item.linked_user_id),
+        linked_user_id: String(item.linked_user_id),
+        full_name: String(item.full_name || "LearnFlow User"),
+        email: String(item.email),
+        role: item.role as Role,
+        status: (item.status || "active") as LinkedAccount["status"],
+        avatar_url: typeof item.avatar_url === "string" ? item.avatar_url : null,
+        last_verified_at: String(item.last_verified_at || new Date().toISOString()),
+        created_at: String(item.created_at || new Date().toISOString()),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+// Writes safe metadata-only linked accounts to localStorage.
+function writeLocalAccounts(storageKey: string, items: LinkedAccount[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const sanitized = items.map((item) => ({
+      id: item.id,
+      linked_user_id: item.linked_user_id,
+      full_name: item.full_name,
+      email: item.email,
+      role: item.role,
+      status: item.status,
+      avatar_url: item.avatar_url ?? null,
+      last_verified_at: item.last_verified_at,
+      created_at: item.created_at,
+    }));
+    window.localStorage.setItem(storageKey, JSON.stringify(sanitized));
+  } catch {
+    // Ignore storage quota errors silently.
+  }
+}
 
 // Extracts up to two uppercase initials for account avatars.
 function getInitials(name: string): string {
@@ -47,7 +102,7 @@ export default function AccountSwitcher({
 
   const [accounts, setAccounts] = useState<LinkedAccount[]>([]);
   const [loading, setLoading] = useState(false);
-  const [schemaMissing, setSchemaMissing] = useState(false);
+  const [storageMode, setStorageMode] = useState<SwitcherStorageMode>("database");
   const [search, setSearch] = useState("");
 
   const [linkEmail, setLinkEmail] = useState("");
@@ -62,18 +117,53 @@ export default function AccountSwitcher({
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Loads linked accounts from the backend API whenever the pop-out opens.
+  const localKey = useMemo(() => getLocalAccountsKey(userEmail, userName), [userEmail, userName]);
+
+  // Establishes a real Supabase session in browser + syncs HTTP-only cookie and reloads /dashboard.
+  async function applySwitchedSession(result: SwitchAccountResponse) {
+    const supabase = createClient();
+    const { error: setErr } = await supabase.auth.setSession({
+      access_token: result.session.access_token,
+      refresh_token: result.session.refresh_token,
+    });
+    if (setErr) {
+      throw new Error(setErr.message);
+    }
+
+    const cookieRes = await fetch("/auth/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ access_token: result.session.access_token }),
+    });
+    if (!cookieRes.ok) {
+      throw new Error("Could not sync the switched session cookie. Please try again.");
+    }
+
+    setSwitchPassword("");
+    setActiveSwitchId(null);
+    setOpen(false);
+    window.location.assign("/dashboard");
+  }
+
+  // Loads linked accounts from the backend API, seamlessly falling back to metadata-only localStorage if DB tables are absent.
   async function loadAccounts() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiFetch<LinkedAccount[]>("/account-switcher");
-      setAccounts(Array.isArray(data) ? data : []);
-      setSchemaMissing(false);
+      const res = await apiFetchPaginated<LinkedAccount, { storage?: SwitcherStorageMode } | undefined>(
+        "/account-switcher"
+      );
+      if (res.meta?.storage === "local_fallback") {
+        setStorageMode("local_fallback");
+        setAccounts(readLocalAccounts(localKey));
+      } else {
+        setStorageMode("database");
+        setAccounts(Array.isArray(res.data) ? res.data : []);
+      }
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "SWITCHER_SCHEMA_MISSING") {
-        setSchemaMissing(true);
-        setAccounts([]);
+        setStorageMode("local_fallback");
+        setAccounts(readLocalAccounts(localKey));
       } else {
         setError(err instanceof Error ? err.message : "Could not load linked accounts.");
       }
@@ -104,6 +194,7 @@ export default function AccountSwitcher({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const filteredAccounts = useMemo(() => {
@@ -117,20 +208,66 @@ export default function AccountSwitcher({
     );
   }, [accounts, search]);
 
+  // Saves a verified account's non-sensitive metadata into the local fallback list.
+  function saveLocalAccountMetadata(verified: LinkedAccount) {
+    const existing = readLocalAccounts(localKey);
+    const next = [verified, ...existing.filter((a) => a.linked_user_id !== verified.linked_user_id)];
+    writeLocalAccounts(localKey, next);
+    setAccounts(next);
+  }
+
   // Verifies credentials via backend and links an existing active LearnFlow account.
-  async function handleLinkSubmit(e: React.FormEvent) {
+  // In local_fallback mode, verifies live via /account-switcher/direct-switch and saves metadata only.
+  async function handleLinkSubmit(e: React.FormEvent, switchNow = false) {
     e.preventDefault();
     if (linking) return;
     setLinking(true);
     setError(null);
     setMsg(null);
+    const email = linkEmail.trim();
+    const password = linkPassword;
+
     try {
+      if (storageMode === "local_fallback" || switchNow) {
+        const result = await apiFetch<SwitchAccountResponse>("/account-switcher/direct-switch", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+
+        const now = new Date().toISOString();
+        const metadata: LinkedAccount = {
+          id: result.user.id,
+          linked_user_id: result.user.id,
+          full_name: result.user.full_name,
+          email: result.user.email,
+          role: result.user.role,
+          status: result.user.status,
+          avatar_url: (result.user as { avatar_url?: string | null }).avatar_url ?? null,
+          last_verified_at: now,
+          created_at: now,
+        };
+
+        if (storageMode === "local_fallback") {
+          saveLocalAccountMetadata(metadata);
+        }
+
+        if (switchNow) {
+          setLinkEmail("");
+          setLinkPassword("");
+          await applySwitchedSession(result);
+          return;
+        }
+
+        setLinkEmail("");
+        setLinkPassword("");
+        setMode("list");
+        setMsg(`Verified and saved ${metadata.full_name} (${metadata.role}).`);
+        return;
+      }
+
       const created = await apiFetch<LinkedAccount>("/account-switcher/link", {
         method: "POST",
-        body: JSON.stringify({
-          email: linkEmail.trim(),
-          password: linkPassword,
-        }),
+        body: JSON.stringify({ email, password }),
       });
       setAccounts((prev) => [created, ...prev.filter((a) => a.linked_user_id !== created.linked_user_id)]);
       setLinkEmail("");
@@ -139,7 +276,39 @@ export default function AccountSwitcher({
       setMsg(`Linked ${created.full_name} (${created.role}).`);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "SWITCHER_SCHEMA_MISSING") {
-        setSchemaMissing(true);
+        // Retry seamlessly through live direct-switch verification if DB migration was removed/missing.
+        try {
+          setStorageMode("local_fallback");
+          const result = await apiFetch<SwitchAccountResponse>("/account-switcher/direct-switch", {
+            method: "POST",
+            body: JSON.stringify({ email, password }),
+          });
+          const now = new Date().toISOString();
+          const metadata: LinkedAccount = {
+            id: result.user.id,
+            linked_user_id: result.user.id,
+            full_name: result.user.full_name,
+            email: result.user.email,
+            role: result.user.role,
+            status: result.user.status,
+            avatar_url: (result.user as { avatar_url?: string | null }).avatar_url ?? null,
+            last_verified_at: now,
+            created_at: now,
+          };
+          saveLocalAccountMetadata(metadata);
+          setLinkEmail("");
+          setLinkPassword("");
+          if (switchNow) {
+            await applySwitchedSession(result);
+            return;
+          }
+          setMode("list");
+          setMsg(`Verified and saved ${metadata.full_name} (${metadata.role}).`);
+          return;
+        } catch (fallbackErr) {
+          setError(fallbackErr instanceof Error ? fallbackErr.message : "Invalid email or password.");
+          return;
+        }
       }
       setError(err instanceof Error ? err.message : "Invalid email or password.");
     } finally {
@@ -154,36 +323,24 @@ export default function AccountSwitcher({
     setError(null);
     setMsg(null);
     try {
-      const result = await apiFetch<SwitchAccountResponse>("/account-switcher/switch", {
-        method: "POST",
-        body: JSON.stringify({
-          linkedUserId: account.linked_user_id,
-          password: switchPassword,
-        }),
-      });
+      const result =
+        storageMode === "local_fallback" && account.email
+          ? await apiFetch<SwitchAccountResponse>("/account-switcher/direct-switch", {
+              method: "POST",
+              body: JSON.stringify({
+                email: account.email,
+                password: switchPassword,
+              }),
+            })
+          : await apiFetch<SwitchAccountResponse>("/account-switcher/switch", {
+              method: "POST",
+              body: JSON.stringify({
+                linkedUserId: account.linked_user_id,
+                password: switchPassword,
+              }),
+            });
 
-      const supabase = createClient();
-      const { error: setErr } = await supabase.auth.setSession({
-        access_token: result.session.access_token,
-        refresh_token: result.session.refresh_token,
-      });
-      if (setErr) {
-        throw new Error(setErr.message);
-      }
-
-      const cookieRes = await fetch("/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ access_token: result.session.access_token }),
-      });
-      if (!cookieRes.ok) {
-        throw new Error("Could not sync the switched session cookie. Please try again.");
-      }
-
-      setSwitchPassword("");
-      setActiveSwitchId(null);
-      setOpen(false);
-      window.location.assign("/dashboard");
+      await applySwitchedSession(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid email or password.");
       setSwitchingId(null);
@@ -197,8 +354,14 @@ export default function AccountSwitcher({
     setError(null);
     setMsg(null);
     try {
-      await apiFetch(`/account-switcher/${account.linked_user_id}`, { method: "DELETE" });
-      setAccounts((prev) => prev.filter((a) => a.linked_user_id !== account.linked_user_id));
+      if (storageMode === "local_fallback") {
+        const next = accounts.filter((a) => a.linked_user_id !== account.linked_user_id);
+        writeLocalAccounts(localKey, next);
+        setAccounts(next);
+      } else {
+        await apiFetch(`/account-switcher/${account.linked_user_id}`, { method: "DELETE" });
+        setAccounts((prev) => prev.filter((a) => a.linked_user_id !== account.linked_user_id));
+      }
       if (activeSwitchId === account.linked_user_id) {
         setActiveSwitchId(null);
         setSwitchPassword("");
@@ -385,25 +548,27 @@ export default function AccountSwitcher({
                     autoComplete="current-password"
                   />
                 </label>
-                <button
-                  type="submit"
-                  disabled={linking || schemaMissing}
-                  className="btn w-full py-2 text-xs disabled:opacity-60"
-                >
-                  {linking ? "Verifying..." : "Verify & Link Account"}
-                </button>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="submit"
+                    disabled={linking}
+                    className="btn w-full py-2 text-xs disabled:opacity-60"
+                  >
+                    {linking ? "Verifying..." : "Verify & Save Account"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={linking || !linkEmail.trim() || !linkPassword}
+                    onClick={(e) => void handleLinkSubmit(e, true)}
+                    className="btn-ghost w-full py-2 text-xs disabled:opacity-60"
+                  >
+                    {linking ? "Switching..." : "Verify & Switch Now"}
+                  </button>
+                </div>
               </form>
             ) : (
               <>
-                {schemaMissing ? (
-                  <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-main space-y-1.5">
-                    <p className="font-semibold">Database setup needed</p>
-                    <p className="text-[11px] text-muted leading-relaxed">
-                      Run <span className="font-mono text-main">supabase/10_account_switcher.sql</span> in Supabase SQL Editor to enable saved linked accounts and switch audit logs.
-                    </p>
-                  </div>
-                ) : (
-                  <>
+                <>
                     {accounts.length >= 2 && (
                       <input
                         type="search"
@@ -531,20 +696,19 @@ export default function AccountSwitcher({
                       )}
                     </div>
                   </>
-                )}
               </>
             )}
           </div>
 
           {/* Pop-out Footer Actions */}
           <div className="border-t border-border/70 bg-surface-2/40 p-3 flex flex-col gap-2">
-            {mode !== "link" && !schemaMissing && (
+            {mode !== "link" && (
               <button
                 type="button"
                 onClick={openLinkMode}
-                className="w-full rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-cta hover:text-cta-fg hover:border-transparent"
+                className="btn-ghost w-full px-3 py-2 text-xs"
               >
-                + Add / Link Account
+                + Add / Switch Account
               </button>
             )}
             <div className="flex items-center justify-between gap-2">
