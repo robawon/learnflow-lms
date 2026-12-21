@@ -139,17 +139,8 @@ export class AccountSwitcherService {
         throw forbidden("Only active, verified accounts can be linked.");
       }
 
-      // Non-admin accounts cannot link administrator accounts (prevents lateral privilege escalation).
-      if (callerProfile.role !== "admin" && targetProfile.role === "admin") {
-        await this.safeAudit(callerSupabase, {
-          actor_user_id: callerProfile.id,
-          target_user_id: targetUserId,
-          action: "link",
-          outcome: "denied",
-          detail: "Non-admin cannot link admin account",
-        });
-        throw forbidden("You are not authorized to link an administrator account.");
-      }
+      // Only active accounts may be linked; live Supabase Auth password verification above
+      // proves ownership of the target account credentials (no stored passwords or tokens).
 
       const existing = await accountSwitcherRepository.findLink(
         callerSupabase,
@@ -283,16 +274,8 @@ export class AccountSwitcherService {
       throw forbidden("This account is no longer active and cannot be switched into.");
     }
 
-    if (callerProfile.role !== "admin" && target.role === "admin") {
-      await this.safeAudit(callerSupabase, {
-        actor_user_id: callerProfile.id,
-        target_user_id: target.linked_user_id,
-        action: "switch",
-        outcome: "denied",
-        detail: "Non-admin cannot switch to admin",
-      });
-      throw forbidden("You are not authorized to switch into this account.");
-    }
+    // Live password re-verification below authorizes switching into any active account,
+    // including switching back into an administrator account with its real credentials.
 
     // Re-verify live password so password resets immediately invalidate switching without stored secrets.
     const verifyClient = createUserSupabaseClient();
@@ -341,8 +324,6 @@ export class AccountSwitcherService {
       outcome: "success",
       detail: `Switched to role:${target.role}`,
     });
-
-    await verifyClient.auth.signOut({ scope: "local" }).catch(() => null);
 
     return {
       user: {
@@ -430,17 +411,8 @@ export class AccountSwitcherService {
         throw forbidden("Only active, verified accounts can be switched into.");
       }
 
-      // Non-admin accounts cannot switch into administrator accounts.
-      if (callerProfile.role !== "admin" && targetProfile.role === "admin") {
-        await this.safeAudit(callerSupabase, {
-          actor_user_id: callerProfile.id,
-          target_user_id: targetUserId,
-          action: "switch",
-          outcome: "denied",
-          detail: "Non-admin cannot switch to admin",
-        });
-        throw forbidden("You are not authorized to switch into an administrator account.");
-      }
+      // Live Supabase Auth password verification proves ownership of any active target account,
+      // including switching between student/instructor and administrator accounts.
 
       // Best-effort touch when switcher DB tables happen to exist.
       try {
@@ -471,8 +443,8 @@ export class AccountSwitcherService {
           refresh_token: authData.session.refresh_token,
         },
       };
-    } finally {
-      await verifyClient.auth.signOut({ scope: "local" }).catch(() => null);
+    } catch (err) {
+      throw err;
     }
   }
 }

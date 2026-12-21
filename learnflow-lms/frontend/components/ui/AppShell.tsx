@@ -98,24 +98,20 @@ export default function AppShell({
   return (
     <div className="min-h-screen bg-bg text-main md:flex">
       {/* Desktop Floating Collapsible Notched Pill Sidebar */}
-      <div className="hidden md:flex shrink-0 p-3 pr-0 sticky top-0 h-screen">
+      <div className="hidden md:flex shrink-0 p-3 pr-0 sticky top-0 h-screen z-40">
         <aside
-          className={`relative flex h-full flex-col justify-between overflow-y-auto overflow-x-visible rounded-[30px] bg-gradient-to-b from-primary via-primary to-primary-hover text-white shadow-card transition-all duration-300 scrollbar-none dark:from-surface-2 dark:via-surface dark:to-surface dark:text-main dark:border dark:border-primary/20 dark:border-r-0 ${
+          className={`relative flex h-full flex-col justify-between overflow-visible rounded-[30px] bg-gradient-to-b from-primary via-primary to-primary-hover text-white shadow-card transition-all duration-300 dark:from-surface-2 dark:via-surface dark:to-surface dark:text-main dark:border dark:border-primary/20 dark:border-r-0 ${
             collapsed ? "w-[82px]" : "w-[254px]"
           }`}
         >
-          {/* Ambient soft light circles matching the reference sidebar depth */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed md:absolute -top-12 -left-10 h-44 w-44 rounded-full bg-white/10 blur-3xl dark:bg-primary/15"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed md:absolute bottom-10 -right-10 h-44 w-44 rounded-full bg-black/15 blur-3xl dark:bg-primary/10"
-          />
+          {/* Ambient soft light circles clipped cleanly inside their own rounded layer so pop-outs never clip */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[30px]">
+            <div className="absolute -top-12 -left-10 h-44 w-44 rounded-full bg-white/10 blur-3xl dark:bg-primary/15" />
+            <div className="absolute bottom-10 -right-10 h-44 w-44 rounded-full bg-black/15 blur-3xl dark:bg-primary/10" />
+          </div>
 
           {/* Top Brand Header + Collapse Toggle */}
-          <div className="relative z-10 flex flex-col gap-3 px-4 pt-5 pb-3">
+          <div className="relative z-10 shrink-0 flex flex-col gap-3 px-4 pt-5 pb-3">
             <div className={`flex items-center ${collapsed ? "flex-col gap-3" : "justify-between gap-2"}`}>
               <Link
                 href="/dashboard"
@@ -172,8 +168,8 @@ export default function AppShell({
             )}
           </div>
 
-          {/* Primary Navigation Stack with Inverted Active Cutout */}
-          <nav className={`relative z-10 flex-1 py-3 ${collapsed ? "space-y-2.5 px-2" : "space-y-2"}`}>
+          {/* Primary Navigation Stack with Inverted Active Cutout (scrolls independently so footer stays pinned) */}
+          <nav className={`relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-none py-3 ${collapsed ? "space-y-2.5 px-2" : "space-y-2"}`}>
             {links.map((l) => (
               <NavLink
                 key={l.href}
@@ -186,9 +182,9 @@ export default function AppShell({
             ))}
           </nav>
 
-          {/* Sidebar Footer: Account Switcher & Sign Out */}
-          <div className={`relative z-10 space-y-2.5 pb-5 pt-3 ${collapsed ? "px-2.5" : "px-4"}`}>
-            <div className="h-px bg-white/15 dark:bg-border/70 mb-3" />
+          {/* Pinned Sidebar Footer: Account Switcher & Sign Out (always visible, never clipped) */}
+          <div className={`relative z-20 shrink-0 space-y-2.5 pb-5 pt-3 ${collapsed ? "px-2.5" : "px-4"}`}>
+            <div className="h-px bg-white/20 dark:bg-border/70 mb-3" />
 
             <AccountSwitcher
               userName={userName}
@@ -197,7 +193,7 @@ export default function AppShell({
               roleLabel={roleLabel}
               avatarUrl={avatarUrl}
               compact={collapsed}
-              placement="top"
+              placement="right"
               tone="sidebar"
             />
 
@@ -220,13 +216,13 @@ export default function AppShell({
         </aside>
       </div>
 
-      {/* Right Main Workspace Area */}
+      {/* Right Main Workspace Area (full screen width) */}
       <div className="min-w-0 flex-1 flex flex-col">
-        {/* Desktop Floating Top Utility Bar (Donezo-inspired) */}
-        <header className="hidden md:block sticky top-0 z-30 bg-bg/90 backdrop-blur-md px-6 pt-3 pb-2">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 rounded-[22px] border border-border bg-surface px-4 py-2.5 shadow-sm">
+        {/* Desktop Floating Top Utility Bar */}
+        <header className="hidden md:block sticky top-0 z-30 bg-bg/90 backdrop-blur-md px-5 pt-3 pb-2">
+          <div className="flex w-full items-center justify-between gap-4 rounded-[22px] border border-border bg-surface px-5 py-2.5 shadow-sm">
             {/* Functional Search Pill */}
-            <div ref={searchBoxRef} className="relative w-full max-w-sm">
+            <div ref={searchBoxRef} className="relative w-full max-w-md">
               <form onSubmit={handleSearchSubmit} className="flex items-center">
                 <svg
                   className="pointer-events-none absolute left-3.5 h-4 w-4 text-muted"
@@ -316,7 +312,7 @@ export default function AppShell({
                     {initials}
                   </span>
                 )}
-                <div className="min-w-0 max-w-[150px] text-left leading-tight">
+                <div className="min-w-0 max-w-[180px] text-left leading-tight">
                   <p className="truncate text-xs font-bold text-main">{userName}</p>
                   <p className="truncate text-[11px] text-muted">{userEmail ?? roleLabel}</p>
                 </div>
@@ -361,9 +357,9 @@ export default function AppShell({
           </nav>
         </header>
 
-        {/* Page Content Container */}
-        <main className="flex-1 px-4 py-5 md:px-6 md:py-5">
-          <div className="mx-auto max-w-7xl">{children}</div>
+        {/* Full-Width Page Content Container */}
+        <main className="flex-1 w-full px-4 py-5 md:px-5 md:py-5">
+          <div className="w-full">{children}</div>
         </main>
       </div>
     </div>

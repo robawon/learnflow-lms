@@ -1,0 +1,975 @@
+openapi: 3.0.3
+info:
+  title: LearnFlow LMS API
+  version: 1.0.0
+  description: REST API contract for LearnFlow Learning Management System and Study Planner.
+servers:
+  - url: /api/v1
+    description: Relative proxy path (browser) or BACKEND_URL/api/v1 (server)
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    PaginationMeta:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+    Profile:
+      type: object
+      required: [id, full_name, role, status, requested_role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        email: { type: string, nullable: true }
+        role: { type: string, enum: [student, instructor, admin] }
+        status: { type: string, enum: [active, suspended, pending, rejected] }
+        requested_role: { type: string, enum: [student, instructor] }
+        department: { type: string, nullable: true }
+        study_year: { type: string, nullable: true }
+        bio: { type: string, nullable: true }
+        avatar_url: { type: string, nullable: true }
+        avatar_signed_url: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    InstructorApplication:
+      type: object
+      required: [id, user_id, institution, department, qualifications, bio, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        institution: { type: string }
+        department: { type: string }
+        qualifications: { type: string }
+        bio: { type: string }
+        reason: { type: string, nullable: true }
+        cv_path: { type: string, nullable: true }
+        cv_signed_url: { type: string, nullable: true }
+        status: { type: string, enum: [pending, approved, rejected] }
+        review_note: { type: string, nullable: true }
+        reviewed_by: { type: string, format: uuid, nullable: true }
+        reviewed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+    Course:
+      type: object
+      required: [id, instructor_id, title, kind, enrollment, status]
+      properties:
+        id: { type: string, format: uuid }
+        instructor_id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        kind: { type: string, enum: [theory, problem_solving, programming, writing] }
+        objectives: { type: string, nullable: true }
+        prerequisites: { type: string, nullable: true }
+        enrollment: { type: string, enum: [open, approval, restricted] }
+        status: { type: string, enum: [draft, published, archived] }
+        min_quiz_score: { type: number, nullable: true }
+        created_at: { type: string, format: date-time }
+    Enrollment:
+      type: object
+      required: [id, student_id, course_id, status, enrolled_at]
+      properties:
+        id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, active, withdrawn, completed] }
+        enrolled_at: { type: string, format: date-time }
+    Assignment:
+      type: object
+      required: [id, course_id, title, due_at]
+      properties:
+        id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        title: { type: string }
+        instructions: { type: string, nullable: true }
+        due_at: { type: string, format: date-time }
+        max_score: { type: integer, nullable: true }
+        allow_resubmit: { type: boolean, nullable: true }
+    Submission:
+      type: object
+      required: [id, assignment_id, student_id, submitted_at]
+      properties:
+        id: { type: string, format: uuid }
+        assignment_id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        text_answer: { type: string, nullable: true }
+        file_path: { type: string, nullable: true }
+        url: { type: string, nullable: true }
+        submitted_at: { type: string, format: date-time }
+        score: { type: number, nullable: true }
+        feedback: { type: string, nullable: true }
+        graded_at: { type: string, format: date-time, nullable: true }
+    Announcement:
+      type: object
+      required: [id, course_id, title, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid, nullable: true }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    AppNotification:
+      type: object
+      required: [id, user_id, type, message, is_read, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        type: { type: string }
+        message: { type: string }
+        link: { type: string, nullable: true }
+        is_read: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Quiz:
+      type: object
+      required: [id, course_id, title]
+      properties:
+        id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        lesson_id: { type: string, format: uuid, nullable: true }
+        title: { type: string }
+        opens_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        duration_min: { type: integer, nullable: true }
+        pass_score: { type: number, nullable: true }
+        max_attempts: { type: integer, nullable: true }
+        shuffle: { type: boolean, nullable: true }
+    QuizAttempt:
+      type: object
+      required: [id, quiz_id, student_id, started_at]
+      properties:
+        id: { type: string, format: uuid }
+        quiz_id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        score: { type: number, nullable: true }
+        passed: { type: boolean, nullable: true }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
+    StudyGroup:
+      type: object
+      required: [id, name, owner_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        goal: { type: string, nullable: true }
+        owner_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    DiscussionPost:
+      type: object
+      required: [id, author_id, body, reported, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid, nullable: true }
+        group_id: { type: string, format: uuid, nullable: true }
+        parent_id: { type: string, format: uuid, nullable: true }
+        author_id: { type: string, format: uuid }
+        body: { type: string }
+        reported: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Certificate:
+      type: object
+      required: [id, student_id, course_id, code, issued_at]
+      properties:
+        id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        course_id: { type: string, format: uuid }
+        code: { type: string }
+        file_path: { type: string, nullable: true }
+        issued_at: { type: string, format: date-time }
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200": { description: Service healthy }
+
+  /me:
+    get:
+      summary: Get current user profile, avatar URL, and latest application
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Profile payload }
+        "401": { description: Unauthorized }
+    patch:
+      summary: Update current user's editable profile fields
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name: { type: string }
+                bio: { type: string, nullable: true }
+                department: { type: string, nullable: true }
+                study_year: { type: string, nullable: true }
+                avatar_url: { type: string, nullable: true }
+      responses:
+        "200": { description: Updated profile }
+
+  /me/instructor-application:
+    get:
+      summary: Get current applicant's instructor application and decision history
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Application details and history }
+
+  /me/instructor-application/cv:
+    patch:
+      summary: Attach a CV PDF path to a pending instructor application
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cv_path]
+              properties:
+                cv_path: { type: string }
+      responses:
+        "200": { description: Updated application }
+
+  /me/instructor-application/reapply:
+    post:
+      summary: Submit a new instructor application after rejection
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [institution, department, qualifications, bio]
+              properties:
+                institution: { type: string }
+                department: { type: string }
+                qualifications: { type: string }
+                bio: { type: string }
+                reason: { type: string, nullable: true }
+                cv_path: { type: string, nullable: true }
+      responses:
+        "201": { description: Reapplication submitted }
+
+  /admin/instructor-applications:
+    get:
+      summary: List instructor applications (Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [all, pending, approved, rejected] }
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: pageSize
+          schema: { type: integer }
+      responses:
+        "200": { description: Paginated instructor applications }
+
+  /admin/instructor-applications/count:
+    get:
+      summary: Get count of pending instructor applications (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Pending count }
+
+  /admin/instructor-applications/{id}:
+    get:
+      summary: Get single instructor application detail with signed CV URL (Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Application detail }
+    patch:
+      summary: Atomically approve or reject an instructor application (Admin)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+                note: { type: string, nullable: true }
+      responses:
+        "200": { description: Application reviewed }
+
+  /admin/users:
+    get:
+      summary: List users (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated users }
+
+  /admin/users/{id}/role:
+    patch:
+      summary: Change user role (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Role updated }
+
+  /admin/users/{id}/status:
+    patch:
+      summary: Suspend or reactivate user (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Status updated }
+
+  /admin/courses:
+    get:
+      summary: List all platform courses (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated courses }
+
+  /admin/reported-posts:
+    get:
+      summary: List flagged discussion posts across platform (Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated reported discussion posts }
+
+  /courses:
+    get:
+      summary: List published courses
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [newest, oldest, title] }
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: pageSize
+          schema: { type: integer }
+      responses:
+        "200": { description: Paginated published courses }
+    post:
+      summary: Create a draft course (Active Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created course }
+
+  /courses/mine:
+    get:
+      summary: List courses owned by current instructor
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated instructor courses }
+
+  /courses/{id}:
+    get:
+      summary: Get course detail with modules, lessons, materials, and viewer enrollment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Course detail }
+    patch:
+      summary: Update course details
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated course }
+    delete:
+      summary: Delete course (Owner/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Course deleted }
+
+  /courses/{id}/status:
+    patch:
+      summary: Update course publication status
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated status }
+
+  /courses/{id}/enroll:
+    post:
+      summary: Enroll current active student in course
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Enrollment created }
+    delete:
+      summary: Withdraw current student from course
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Withdrawn }
+
+  /me/enrollments:
+    get:
+      summary: List current student's enrollments
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated enrollments }
+
+  /courses/{id}/enrollments:
+    get:
+      summary: List enrollments for a course (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated course enrollments }
+
+  /enrollments/{id}:
+    patch:
+      summary: Approve or update enrollment status (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated enrollment }
+    delete:
+      summary: Remove enrollment (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Removed }
+
+  /files/signed-upload:
+    post:
+      summary: Generate signed upload URL with server-enforced path
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Signed upload details }
+
+  /files/signed-download:
+    post:
+      summary: Generate signed download URL
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Signed download URL }
+
+  /dashboard/student:
+    get:
+      summary: Student live dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard payload }
+
+  /dashboard/instructor:
+    get:
+      summary: Instructor live dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard payload }
+
+  /dashboard/admin:
+    get:
+      summary: Admin live dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard payload }
+
+  /courses/modules/{id}:
+    patch:
+      summary: Update a course module title or position (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated module }
+    delete:
+      summary: Delete a course module (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Module deleted }
+
+  /courses/lessons/{id}:
+    patch:
+      summary: Update a lesson's title, content, position, or required flag (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated lesson }
+    delete:
+      summary: Delete a lesson (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Lesson deleted }
+
+  /lessons/{id}/complete:
+    post:
+      summary: Toggle lesson completion for the active student
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Completion status updated }
+
+  /courses/{id}/gradebook:
+    get:
+      summary: Get aggregated gradebook across students, lessons, and assignments (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Course gradebook }
+
+  /courses/{id}/assignments:
+    get:
+      summary: List assignments for a course with submission counts (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated course assignments }
+
+  /me/assignments:
+    get:
+      summary: List visible assignments with student submission status
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated assignments }
+
+  /me/grades:
+    get:
+      summary: Get student's grades and lesson completion across enrolled courses
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Student grade transcript }
+
+  /assignments:
+    post:
+      summary: Create an assignment (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Assignment created }
+
+  /assignments/{id}:
+    get:
+      summary: Get assignment detail and viewer's own submissions
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Assignment detail }
+    patch:
+      summary: Update an assignment (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Assignment updated }
+    delete:
+      summary: Delete an assignment (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Assignment deleted }
+
+  /assignments/{id}/submissions:
+    post:
+      summary: Submit text and/or file answer for an assignment (Student)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Submission saved }
+    get:
+      summary: List paginated student submissions with signed file URLs (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated submissions }
+
+  /submissions/{id}/grade:
+    patch:
+      summary: Grade a student submission with score <= max_score validation (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Submission graded }
+
+  /courses/{id}/announcements:
+    get:
+      summary: List announcements for a course (Enrolled students, Instructor, Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated announcements }
+    post:
+      summary: Post an announcement to a course (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Announcement created }
+
+  /announcements/{id}:
+    patch:
+      summary: Edit an announcement (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Announcement updated }
+    delete:
+      summary: Delete an announcement (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Announcement deleted }
+
+  /me/notifications:
+    get:
+      summary: List authenticated user's notifications with unreadCount meta
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated notifications }
+
+  /me/notifications/count:
+    get:
+      summary: Get unread notifications count
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Unread notification count }
+
+  /me/notifications/{id}/read:
+    patch:
+      summary: Mark a single notification as read
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Notification marked as read }
+
+  /me/notifications/read-all:
+    post:
+      summary: Mark all notifications as read for current user
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: All marked as read }
+
+  /courses/{id}/quizzes:
+    get:
+      summary: List quizzes in a course with question counts and student attempt summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated quizzes }
+    post:
+      summary: Create a quiz for a course (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Quiz created }
+
+  /quizzes/{id}:
+    get:
+      summary: Get quiz details, questions, and student attempts (is_correct hidden from students)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Quiz detail }
+    patch:
+      summary: Update quiz settings (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Quiz updated }
+    delete:
+      summary: Delete a quiz (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Quiz deleted }
+
+  /quizzes/{id}/questions:
+    post:
+      summary: Add a multiple-choice question with options (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Question created }
+
+  /quiz-questions/{id}:
+    delete:
+      summary: Delete a quiz question (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Question deleted }
+
+  /quizzes/{id}/attempts:
+    get:
+      summary: List paginated student quiz attempts (Instructor/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated attempts }
+    post:
+      summary: Start or resume a quiz attempt (Student)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Attempt started }
+
+  /quiz-attempts/{id}/submit:
+    post:
+      summary: Submit answers for server-side grading via RPC (Student)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Graded attempt }
+
+  /courses/{id}/discussions:
+    get:
+      summary: List paginated course discussion posts
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated discussion posts }
+    post:
+      summary: Create a course discussion post or reply
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Post created }
+
+  /study-groups:
+    get:
+      summary: List accessible study groups
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated study groups }
+    post:
+      summary: Create a peer study group
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Study group created }
+
+  /study-groups/{id}:
+    get:
+      summary: Get study group detail, members, and posts
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Study group detail }
+    delete:
+      summary: Delete a study group (Owner/Admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Study group deleted }
+
+  /study-groups/{id}/join:
+    post:
+      summary: Join a study group
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Joined study group }
+
+  /study-groups/{id}/leave:
+    delete:
+      summary: Leave a study group
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Left study group }
+
+  /study-groups/{id}/discussions:
+    get:
+      summary: List study group discussion posts
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated group posts }
+    post:
+      summary: Post a message in a study group
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Post created }
+
+  /discussions/{id}:
+    patch:
+      summary: Edit a discussion post or clear reported flag
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Post updated }
+    delete:
+      summary: Delete a discussion post
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Post deleted }
+
+  /discussions/{id}/report:
+    post:
+      summary: Flag a discussion post for moderation
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Post reported }
+
+  /me/certificates:
+    get:
+      summary: List certificates earned by the current student
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated certificates }
+
+  /courses/{id}/certificate:
+    post:
+      summary: Check completion requirements and issue a verified certificate (Student)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Certificate issued }
+
+  /certificates/{id}:
+    get:
+      summary: Get single certificate detail
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Certificate detail }
+
+  /certificates/verify/{code}:
+    get:
+      summary: Verify a certificate publicly by its unique code
+      responses:
+        "200": { description: Verification payload }
+
+  /study-methods:
+    get:
+      summary: List study methods with pagination and filtering
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated study methods }
+
+  /suggest:
+    post:
+      summary: Rank best-fit study methods using database rules
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Ranked method suggestions with explanations }
+
+  /me/study-sessions:
+    get:
+      summary: List current student's study sessions with pagination and filtering
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated study sessions }
+    post:
+      summary: Plan a new study session with optional auto-selected study method
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Study session created }
+
+  /study-sessions/{id}:
+    get:
+      summary: Get study session details, signed material URLs, and attachable course materials
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Study session detail }
+    delete:
+      summary: Delete a study session
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Study session deleted }
+
+  /study-sessions/{id}/finish:
+    post:
+      summary: Finish a study session, record minutes/notes, and optionally rate the method
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Session completed }
+
+  /study-sessions/{id}/reschedule:
+    post:
+      summary: Reschedule a missed or planned study session and copy attached materials
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Replacement study session created }
+
+  /study-sessions/{id}/missed:
+    post:
+      summary: Mark a study session as missed
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Session marked missed }
+
+  /study-sessions/{id}/materials:
+    post:
+      summary: Attach a course or personal material to a study session
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Material attached }
+
+  /session-materials/{id}:
+    delete:
+      summary: Detach a material from a study session
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Attachment removed }
+
+  /me/personal-materials:
+    get:
+      summary: List current student's personal uploaded materials with signed URLs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated personal materials }
+    post:
+      summary: Save personal upload metadata and optionally attach to a session
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Personal material saved }
+
+  /me/study-tasks:
+    get:
+      summary: List current student's study tasks
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated study tasks }
+    post:
+      summary: Create a personal study task
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Study task created }
+
+  /study-tasks/{id}:
+    patch:
+      summary: Update a personal study task
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Study task updated }
+    delete:
+      summary: Delete a personal study task
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Study task deleted }
+
+  /me/planner-preferences:
+    get:
+      summary: Get student's planner preferences and weekly study goal
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Planner preferences }
+    put:
+      summary: Save student's planner preferences and weekly study goal
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Planner preferences saved }
+
+  /personal-materials/{id}:
+    delete:
+      summary: Delete one of the student's uploaded personal study materials
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Personal material deleted }
+
+  /me/study-availability:
+    get:
+      summary: List student's weekly study availability windows
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated study availability slots }
+    post:
+      summary: Add a weekly study availability window
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Availability window created }
+
+  /study-availability/{id}:
+    delete:
+      summary: Delete a weekly study availability window
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Availability window deleted }
+
+

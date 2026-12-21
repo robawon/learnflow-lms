@@ -93,7 +93,7 @@ export default function AccountSwitcher({
   roleLabel: string;
   avatarUrl?: string | null;
   compact?: boolean;
-  placement?: "top" | "bottom";
+  placement?: "top" | "bottom" | "right";
   tone?: "default" | "sidebar";
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -384,9 +384,11 @@ export default function AccountSwitcher({
   }
 
   const popoverPosition =
-    placement === "top"
-      ? "bottom-full left-0 mb-2 w-80 max-w-[calc(100vw-2rem)]"
-      : "top-full right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)]";
+    placement === "right"
+      ? "left-full bottom-0 ml-3 w-80 max-w-[calc(100vw-6rem)]"
+      : placement === "top"
+        ? "bottom-full left-0 mb-2 w-80 max-w-[calc(100vw-2rem)]"
+        : "top-full right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)]";
 
   return (
     <div ref={containerRef} className="relative">
@@ -402,15 +404,13 @@ export default function AccountSwitcher({
         aria-haspopup="dialog"
         className={`inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition ${
           tone === "sidebar"
-            ? "bg-white/15 text-white ring-1 ring-white/20 hover:bg-white/25 dark:bg-surface-2 dark:text-main dark:ring-border dark:hover:border-primary/40"
+            ? "bg-white text-primary shadow-sm ring-1 ring-white/50 hover:bg-white/95 dark:bg-surface-2 dark:text-main dark:ring-primary/40 dark:hover:border-primary/60 dark:hover:bg-surface"
             : "border border-border bg-surface text-main hover:border-primary/40 hover:bg-surface-2"
         } ${compact ? "h-10 w-10 mx-auto p-0" : "w-full justify-between px-4 py-2.5"}`}
       >
         <span className="inline-flex items-center gap-2 truncate">
           <svg
-            className={`h-4 w-4 shrink-0 ${
-              tone === "sidebar" ? "text-white dark:text-primary" : "text-primary"
-            }`}
+            className="h-4 w-4 shrink-0 text-primary"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -427,8 +427,8 @@ export default function AccountSwitcher({
         {!compact && (
           <svg
             className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-              tone === "sidebar" ? "text-white/80 dark:text-muted" : "text-muted"
-            } ${open ? "rotate-180" : ""}`}
+              tone === "sidebar" ? "text-primary/80 dark:text-muted" : "text-muted"
+            } ${open ? (placement === "right" ? "-rotate-90" : "rotate-180") : ""}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -443,7 +443,7 @@ export default function AccountSwitcher({
         <div
           role="dialog"
           aria-label="Switch account"
-          className={`absolute z-50 ${popoverPosition} flex max-h-[min(32rem,calc(100vh-5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl`}
+          className={`absolute z-[70] ${popoverPosition} flex max-h-[min(34rem,calc(100vh-3rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl`}
         >
           {/* Current Account Header */}
           <div className="border-b border-border/70 bg-surface-2/50 p-3.5">

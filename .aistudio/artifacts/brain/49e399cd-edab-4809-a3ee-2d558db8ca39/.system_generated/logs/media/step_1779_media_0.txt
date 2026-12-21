@@ -1,0 +1,439 @@
+PS C:\Users\user\Desktop\learnflow-lms\learnflow-lms> $dst = "C:\Users\user\Desktop\learnflow-lms\learnflow-lms"
+PS C:\Users\user\Desktop\learnflow-lms\learnflow-lms> $zip = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter "*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+PS C:\Users\user\Desktop\learnflow-lms\learnflow-lms> 
+PS C:\Users\user\Desktop\learnflow-lms\learnflow-lms> if (-not $zip) {
+>>   Write-Host "No .zip file found in Downloads."
+>> } else {
+>>   Write-Host "Checking newest ZIP: $($zip.FullName) ($($zip.LastWriteTime))"
+>>   $tmp = "$env:TEMP\lf_sync"
+>>   if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+>>   Expand-Archive -Path $zip.FullName -DestinationPath $tmp -Force
+>> 
+>>   $bp = Get-ChildItem $tmp -Filter "HeroBlueprint.tsx" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+>>   if (-not $bp) {
+>>     Write-Host "This ZIP is older and does not contain HeroBlueprint.tsx. Download a fresh ZIP from AI Studio (or use the GitHub button)."
+>>   } else {
+>>     $src = Split-Path (Split-Path (Split-Path (Split-Path $bp.FullName -Parent) -Parent) -Parent) -Parent                                                    
+>>     robocopy "$src\frontend" "$dst\frontend" /E /XD node_modules .next .next-build                                                                           
+>>     robocopy "$src\backend" "$dst\backend" /E /XD node_modules dist                                                                                          
+>>     robocopy "$src\supabase" "$dst\supabase" /E                                                                                                              
+>>     Remove-Item $tmp -Recurse -Force                                                                                                                         
+>>     cd C:\Users\user\Desktop\learnflow-lms
+>>     git add learnflow-lms
+>>     git commit -m "Apply light and dark LearnFlow UI redesign site-wide"
+>>     git push -u origin fix/learnflow-updates-2
+>>   }
+>> }
+Checking newest ZIP: C:\Users\user\Downloads\untitled (23).zip (12/19/2026 23:13:36)
+
+-------------------------------------------------------------------------------
+   ROBOCOPY     ::     Robust File Copy for Windows                              
+-------------------------------------------------------------------------------
+
+  Started : Saturday, December 19, 2026 11:18:03 PM
+   Source : C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\
+     Dest : C:\Users\user\Desktop\learnflow-lms\learnflow-lms\frontend\
+
+    Files : *.*
+            
+ Exc Dirs : node_modules
+            .next
+            .next-build
+            
+  Options : *.* /S /E /DCOPY:DA /COPY:DAT /R:1000000 /W:30 
+
+------------------------------------------------------------------------------
+
+                           8    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\
+                           6    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\admin\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\admin\applications\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\admin\courses\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\admin\moderation\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\admin\settings\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\auth\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\auth\session\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\auth\signout\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\courses\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\courses\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\dashboard\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\forgot-password\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\assignments\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\assignments\[id]\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\new\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\[id]\assignments\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\[id]\discussions\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\[id]\gradebook\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\courses\[id]\quizzes\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\quizzes\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\quizzes\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\instructor\settings\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\login\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\notifications\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\pending-approval\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\profile\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\register\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\rejected\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\reset-password\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\assignments\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\assignments\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\certificates\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\certificates\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\courses\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\courses\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\courses\[id]\discussions\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\courses\[id]\quizzes\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\courses\[id]\quizzes\[quizId]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\grades\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\groups\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\groups\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\planner\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\planner\methods\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\planner\new\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\planner\sessions\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\planner\sessions\[id]\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\student\settings\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\suspended\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\verify\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\app\verify\[code]\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\components\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\components\dashboard\
+                          17    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\components\lms\
+                          17    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\components\ui\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\lib\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\lib\api\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\lib\hooks\
+                           3    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\lib\supabase\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\modules\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\modules\lms\
+                           6    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\modules\lms\actions\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\modules\planner\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\modules\planner\components\
+                           0    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\public\
+                           3    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\frontend\public\images\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :        71         0        71         0         0         0
+   Files :       122         0       122         0         0         0
+   Bytes :    2.72 m         0    2.72 m         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : Saturday, December 19, 2026 11:18:03 PM
+
+
+-------------------------------------------------------------------------------
+   ROBOCOPY     ::     Robust File Copy for Windows                              
+-------------------------------------------------------------------------------
+
+  Started : Saturday, December 19, 2026 11:18:03 PM
+   Source : C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\
+     Dest : C:\Users\user\Desktop\learnflow-lms\learnflow-lms\backend\
+
+    Files : *.*
+            
+ Exc Dirs : node_modules
+            dist
+            
+  Options : *.* /S /E /DCOPY:DA /COPY:DAT /R:1000000 /W:30 
+
+------------------------------------------------------------------------------
+
+                           5    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\
+                           2    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\config\
+                          15    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\controllers\
+                           4    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\middleware\
+                          14    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\repositories\
+                          16    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\routes\
+                          15    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\schemas\
+                          15    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\services\
+                           1    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\types\
+                           3    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\src\utils\
+                           3    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\backend\tests\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :        12         0        12         0         0         0
+   Files :        94         0        94         0         0         0
+   Bytes :   343.9 k         0   343.9 k         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : Saturday, December 19, 2026 11:18:03 PM
+
+
+-------------------------------------------------------------------------------
+   ROBOCOPY     ::     Robust File Copy for Windows                              
+-------------------------------------------------------------------------------
+
+  Started : Saturday, December 19, 2026 11:18:03 PM
+   Source : C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\supabase\
+     Dest : C:\Users\user\Desktop\learnflow-lms\learnflow-lms\supabase\
+
+    Files : *.*
+            
+  Options : *.* /S /E /DCOPY:DA /COPY:DAT /R:1000000 /W:30 
+
+------------------------------------------------------------------------------
+
+                          11    C:\Users\user\AppData\Local\Temp\lf_sync\learnflow-lms\supabase\
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         1         0         1         0         0         0
+   Files :        11         0        11         0         0         0
+   Bytes :    98.1 k         0    98.1 k         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+   Ended : Saturday, December 19, 2026 11:18:03 PM
+
+warning: in the working copy of 'learnflow-lms/.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/requests.http', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/app.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/config/env.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/accountSwitcher.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/admin.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/announcement.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/assignment.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/certificate.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/course.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/discussion.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/enrollment.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/file.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/instructorApplication.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/notification.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/planner.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/profile.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/quiz.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/controllers/studyGroup.controller.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/middleware/auth.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/middleware/errorHandler.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/middleware/rateLimit.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/middleware/validate.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/accountSwitcher.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/announcement.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/assignment.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/certificate.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/course.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/discussion.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/enrollment.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/file.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/instructorApplication.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/notification.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/planner.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/profile.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/quiz.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/repositories/studyGroup.repository.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/accountSwitcher.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/admin.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/announcements.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/assignments.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/certificates.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/courses.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/dashboard.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/discussions.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/enrollments.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/files.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/index.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/me.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/notifications.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/planner.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/quizzes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/routes/studyGroups.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/accountSwitcher.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/admin.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/announcement.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/assignment.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/certificate.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/common.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/course.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/discussion.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/enrollment.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/file.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/notification.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/planner.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/profile.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/quiz.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/schemas/studyGroup.schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/accountSwitcher.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/admin.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/announcement.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/assignment.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/certificate.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/course.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/discussion.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/enrollment.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/file.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/instructorApplication.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/notification.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/planner.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/profile.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/quiz.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/services/studyGroup.service.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/types/models.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/utils/errors.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/utils/notifications.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/src/utils/pagination.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/tests/api-smoke.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/tests/planner.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/tests/schemas.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/backend/tsconfig.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/docs/openapi.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/admin/applications/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/admin/courses/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/admin/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/admin/moderation/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/admin/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/admin/settings/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/auth/session/route.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/auth/signout/route.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/courses/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/courses/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/dashboard/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/error.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/forgot-password/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/global-error.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/globals.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/icon.svg', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/assignments/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/courses/[id]/assignments/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/courses/[id]/discussions/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/courses/[id]/gradebook/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/courses/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/courses/[id]/quizzes/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/courses/new/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/quizzes/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/instructor/settings/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/login/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/notifications/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/pending-approval/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/profile/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/register/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/rejected/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/reset-password/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/assignments/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/assignments/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/certificates/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/certificates/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/courses/[id]/discussions/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/courses/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/courses/[id]/quizzes/[quizId]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/courses/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/grades/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/groups/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/groups/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/planner/methods/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/planner/new/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/planner/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/planner/sessions/[id]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/student/settings/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/suspended/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/verify/[code]/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/app/verify/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/AreaNav.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/CourseFields.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/dashboard/LiveCards.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/AdminUsersClient.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/ClaimCertificateButton.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/CourseAnnouncementsPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/CourseFields.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/DiscussionThread.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/EnrollmentPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/InstructorApplicationsQueue.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/NewCourseForm.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/NotificationsList.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/PendingApprovalPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/PrintButton.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/ProfileEditor.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/QuizRunner.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/ReapplyPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/SettingsPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/StudentCourseViewer.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/lms/StudyGroupsClient.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/AccountSwitcher.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/AppShell.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/AuthCard.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/Flash.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/GlowButton.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/GlowCard.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/Logo.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/Motion.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/NavLink.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/PageHeader.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/PendingApprovalModal.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/ProfileSetupState.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/PublicNav.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/StatusBadge.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/ThemeToggle.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/Wave.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/api/client.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/api/server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/hooks/useLiveDashboard.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/supabase/client.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/supabase/middleware.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/supabase/server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/types.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/lib/utils.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/middleware.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/lms/actions/admin.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/lms/actions/announcements.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/lms/actions/assignments.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/lms/actions/courses.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/lms/actions/enrollment.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/lms/actions/quizzes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/planner/actions.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/planner/components/SessionTimer.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/modules/planner/components/SuggesterForm.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/next.config.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/postcss.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/tailwind.config.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/tsconfig.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/sql/learnflow_0_wipe_old.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/sql/learnflow_1_tables.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/sql/learnflow_2_security.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/sql/learnflow_3_seed.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/00_reset.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/01_schema.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/02_security.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/03_seed.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/04_dashboard_functions.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/05_registration_enum.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/06_instructor_applications.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/07_announcements_and_notifications.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/08_quizzes_discussions_groups_certificates.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/09_ensure_profile_rpc.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/supabase/10_account_switcher.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/vercel.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'learnflow-lms/frontend/components/ui/HeroBlueprint.tsx', LF will be replaced by CRLF the next time Git touches it
+[fix/learnflow-updates-2 57d3b63] Apply light and dark LearnFlow UI redesign site-wide
+ 18 files changed, 529 insertions(+), 354 deletions(-)
+ create mode 100644 learnflow-lms/frontend/components/ui/HeroBlueprint.tsx
+Enumerating objects: 52, done.
+Counting objects: 100% (52/52), done.
+Delta compression using up to 20 threads
+Compressing objects: 100% (27/27), done.
+Writing objects: 100% (27/27), 9.94 KiB | 2.48 MiB/s, done.
+Total 27 (delta 24), reused 0 (delta 0), pack-reused 0 (from 0)
+remote: Resolving deltas: 100% (24/24), completed with 24 local objects.
+To https://github.com/robawon/learnflow-lms.git
+   db5dec4..57d3b63  fix/learnflow-updates-2 -> fix/learnflow-updates-2
+branch 'fix/learnflow-updates-2' set up to track 'origin/fix/learnflow-updates-2'.
+PS C:\Users\user\Desktop\learnflow-lms> 
