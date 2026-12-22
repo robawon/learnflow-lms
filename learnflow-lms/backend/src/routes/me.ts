@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth";
+import { requireAuth, requireRole } from "../middleware/auth";
 import { authRateLimiter, writeRateLimiter } from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import {
@@ -13,6 +13,7 @@ import {
   getMyApplication,
   reapplyInstructor,
 } from "../controllers/instructorApplication.controller";
+import { getMyStudyProgress } from "../controllers/studyProgress.controller";
 
 const router = Router();
 
@@ -37,5 +38,8 @@ router.post(
   validate({ body: reapplyInstructorSchema }),
   reapplyInstructor
 );
+
+// Student-only study streak and weekly goal progress.
+router.get("/study-progress", requireAuth, requireRole("student"), getMyStudyProgress);
 
 export default router;
