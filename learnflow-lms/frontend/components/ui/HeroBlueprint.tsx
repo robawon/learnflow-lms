@@ -4,7 +4,7 @@
 // and Dark (midnight navy + sky blue + electric lime) LearnFlow hero mockups.
 export default function HeroBlueprint() {
   return (
-    <div className="relative mx-auto w-full max-w-[540px] lg:max-w-[620px] xl:max-w-[700px] 2xl:max-w-[760px] select-none py-6 sm:py-8">
+    <div className="relative mx-auto w-full max-w-[540px] select-none py-6 sm:py-8">
       {/* Soft ambient glow behind the open blueprint book */}
       <div
         aria-hidden="true"

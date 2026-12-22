@@ -49,7 +49,7 @@ export default async function CourseDetails({
 
       {/* Course Banner */}
       <div className="border-b border-border bg-surface-2/70 py-10">
-        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
           <Link
             href="/courses"
             className="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-main mb-4"
@@ -70,7 +70,7 @@ export default async function CourseDetails({
         </div>
       </div>
 
-      <main className="w-full px-4 py-10 sm:px-8 lg:px-12 xl:px-16">
+      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
         <Flash msg={searchParams.msg} error={searchParams.error} />
 
         <div className="grid gap-10 lg:grid-cols-12 mt-6">

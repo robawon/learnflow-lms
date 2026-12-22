@@ -55,11 +55,15 @@ async function rawApiFetch(
   const { token, headers, ...rest } = options;
   let resolvedToken = token;
   if (resolvedToken === undefined && typeof window !== "undefined") {
-    const { createClient } = await import("@/lib/supabase/client");
-    const {
-      data: { session },
-    } = await createClient().auth.getSession();
-    resolvedToken = session?.access_token ?? null;
+    try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      resolvedToken = session?.access_token ?? null;
+    } catch {
+      resolvedToken = null;
+    }
   }
 
   const url = `${getApiBase()}${path}`;
@@ -68,6 +72,7 @@ async function rawApiFetch(
   try {
     res = await fetch(url, {
       cache: "no-store",
+      credentials: "same-origin",
       ...rest,
       headers: {
         "Content-Type": "application/json",
