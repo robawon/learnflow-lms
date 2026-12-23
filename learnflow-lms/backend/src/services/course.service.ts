@@ -99,7 +99,7 @@ export class CourseService {
         throw new AppError(
           403,
           "COURSES_RLS_BLOCKED",
-          "Could not create course because your Supabase database RLS policy rejected the insert. Run supabase/13_complete_admin_courses_switcher_fix.sql once in Supabase SQL Editor and retry."
+          "Could not create course because your Supabase database RLS policy rejected the insert. Run supabase/14_fix_everything_and_seed_cs_courses.sql once in Supabase SQL Editor and retry."
         );
       }
       throw mapSupabaseError(error, "Could not create course");
