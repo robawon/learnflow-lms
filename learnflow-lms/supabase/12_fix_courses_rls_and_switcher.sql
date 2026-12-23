@@ -113,7 +113,7 @@ begin
     coalesce(nullif(trim(p_kind), ''), 'theory')::public.course_kind,
     nullif(trim(coalesce(p_objectives, '')), ''),
     nullif(trim(coalesce(p_prerequisites, '')), ''),
-    coalesce(nullif(trim(p_enrollment), ''), 'open')::public.enrollment_mode,
+    coalesce(nullif(trim(p_enrollment), ''), 'open')::public.enroll_type,
     greatest(0, least(100, coalesce(p_min_quiz_score, 50))),
     'draft'::public.course_status
   )
