@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Flash from "@/components/ui/Flash";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import { getServerAccessToken, serverApiFetchRaw } from "@/lib/api/server";
 import type { CourseQuizItem, PaginationMeta } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { createQuiz, deleteQuiz, updateQuiz } from "@/modules/lms/actions/quizzes";
@@ -34,7 +34,7 @@ export default async function InstructorCourseQuizzes({
 
   let result: CourseQuizzesResponse;
   try {
-    result = await serverApiFetch<CourseQuizzesResponse>(
+    result = await serverApiFetchRaw<CourseQuizzesResponse>(
       `/courses/${params.id}/quizzes?page=1&pageSize=50`,
       { token }
     );
@@ -42,7 +42,8 @@ export default async function InstructorCourseQuizzes({
     notFound();
   }
 
-  const { course, data: quizzes } = result;
+  if (!result?.course) notFound();
+  const { course, data: quizzes = [] } = result;
 
   return (
     <div className="space-y-6">
