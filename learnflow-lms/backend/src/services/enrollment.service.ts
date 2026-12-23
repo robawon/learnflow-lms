@@ -23,6 +23,13 @@ export class EnrollmentService {
     const status = course.enrollment === "open" ? "active" : "pending";
     const { data, error } = await enrollmentRepository.create(supabase, studentId, courseId, status);
     if (error || !data) {
+      const msg = (error?.message ?? "").toLowerCase();
+      if (error?.code === "42501" || msg.includes("row-level security")) {
+        throw forbidden(
+          "Could not enroll because your Supabase RLS policy rejected the insert. Run supabase/15_fix_enrollment_and_course_content_rls.sql once in Supabase SQL Editor and retry.",
+          "ENROLLMENTS_RLS_BLOCKED"
+        );
+      }
       throw mapSupabaseError(error, "Could not enroll in course");
     }
     return data;

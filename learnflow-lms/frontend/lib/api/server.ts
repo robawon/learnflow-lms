@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import type { PaginationMeta, Profile } from "@/lib/types";
-import { apiFetch, apiFetchPaginated, isProfileMissingError } from "./client";
+import { apiFetch, apiFetchPaginated, apiFetchRaw, isProfileMissingError } from "./client";
 
 // Retrieves the current Supabase session access token on the server (falling back to the compact HTTP-only cookie).
 export async function getServerAccessToken(): Promise<string | null> {
@@ -26,6 +26,15 @@ export async function serverApiFetch<T>(
 ): Promise<T> {
   const token = options.token !== undefined ? options.token : await getServerAccessToken();
   return apiFetch<T>(path, { ...options, token });
+}
+
+// Server-side API fetch helper returning the full JSON envelope without unwrapping .data.
+export async function serverApiFetchRaw<T>(
+  path: string,
+  options: RequestInit & { token?: string | null } = {}
+): Promise<T> {
+  const token = options.token !== undefined ? options.token : await getServerAccessToken();
+  return apiFetchRaw<T>(path, { ...options, token });
 }
 
 // Server-side paginated API fetch helper forwarding the user's Supabase Bearer token.
