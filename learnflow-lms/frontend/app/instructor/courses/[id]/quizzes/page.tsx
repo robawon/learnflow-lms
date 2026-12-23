@@ -166,7 +166,7 @@ export default async function InstructorCourseQuizzes({
       </div>
 
       {/* Create new quiz form */}
-      <form action={createQuiz} className="card max-w-2xl space-y-4">
+      <form action={createQuiz} className="card w-full space-y-4">
         <h2 className="font-semibold text-main">New quiz</h2>
         <input type="hidden" name="course_id" value={course.id} />
         <input name="title" placeholder="Quiz title (e.g. Module 1 Check)" required className="input" />
