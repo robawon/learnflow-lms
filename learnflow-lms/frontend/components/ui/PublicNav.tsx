@@ -15,7 +15,6 @@ export default async function PublicNav() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-bg/90 backdrop-blur-md dark:border-b-0 dark:bg-transparent dark:pt-3">
-      <div className="mx-auto max-w-7xl px-4 sm:px-8">
         <div className="flex items-center justify-between gap-6 py-3.5 dark:rounded-full dark:border dark:border-border dark:bg-surface/90 dark:px-5 dark:py-2.5 dark:shadow-card dark:backdrop-blur-md">
           {/* Left: Brand mark + concise navigation links */}
           <div className="flex items-center gap-8 min-w-0">

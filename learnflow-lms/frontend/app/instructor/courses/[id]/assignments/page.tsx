@@ -138,7 +138,7 @@ export default async function CourseAssignments({
       </div>
 
       {/* New assignment form */}
-      <form action={createAssignment} className="card max-w-2xl space-y-3">
+      <form action={createAssignment} className="card w-full space-y-3">
         <h2 className="font-semibold text-main">New assignment</h2>
         <input type="hidden" name="course_id" value={course.id} />
         <input name="title" placeholder="Title" required className="input" />

@@ -190,7 +190,7 @@ export default async function InstructorQuizEditor({
       </section>
 
       {/* Add new question form */}
-      <form action={addQuizQuestion} className="card max-w-2xl space-y-4">
+      <form action={addQuizQuestion} className="card w-full space-y-4">
         <h2 className="font-semibold text-main">Add multiple-choice question</h2>
         <input type="hidden" name="quiz_id" value={quiz.id} />
         <div>

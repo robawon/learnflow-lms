@@ -44,7 +44,7 @@ export default async function NewSessionPage({
   const preselected = searchParams.assignment ? `a:${searchParams.assignment}` : "";
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Plan a study session"
         subtitle="Pick what you study and when. The planner suggests how."

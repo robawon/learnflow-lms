@@ -16,7 +16,7 @@ export default function SettingsPanel({
   dashboardHref: string;
 }) {
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       {/* Account & Role Summary */}
       <section className="rounded-3xl border border-border bg-surface p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
