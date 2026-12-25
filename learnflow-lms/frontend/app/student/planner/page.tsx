@@ -10,11 +10,13 @@ import {
   serverApiFetch,
   serverApiFetchPaginated,
 } from "@/lib/api/server";
+import AutoStudyPlanPanel from "@/components/lms/AutoStudyPlanPanel";
 import type {
   MyAssignmentItem,
   PersonalMaterial,
   PlannerPreferences,
   StudyAvailability,
+  StudyPlanState,
   StudySessionWithRelations,
   StudyTask,
 } from "@/lib/types";
@@ -54,7 +56,7 @@ export default async function PlannerHome({
 
   const now = new Date();
 
-  const [sessionsRes, assignmentsRes, tasksRes, prefs, availabilityRes, personalMaterialsRes] =
+  const [sessionsRes, assignmentsRes, tasksRes, prefs, availabilityRes, personalMaterialsRes, planState] =
     await Promise.all([
       serverApiFetchPaginated<StudySessionWithRelations>(
         "/me/study-sessions?page=1&pageSize=100",
@@ -77,6 +79,7 @@ export default async function PlannerHome({
         "/me/personal-materials?page=1&pageSize=20",
         { token }
       ).catch(() => ({ data: [] as PersonalMaterial[] })),
+      serverApiFetch<StudyPlanState>("/me/study-plan", { token }).catch(() => null),
     ]);
 
   const availability = availabilityRes.data;
@@ -167,6 +170,12 @@ export default async function PlannerHome({
         </div>
       </div>
 
+      {/* Automatic Study Plan Generator */}
+      <AutoStudyPlanPanel
+        initialState={planState}
+        defaultDailyCap={prefs.daily_goal_min ?? 120}
+      />
+
       {/* Missed Sessions Recovery Card */}
       {missed.length > 0 && (
         <section className="rounded-2xl border border-danger/40 bg-danger-subtle/30 p-6 shadow-sm space-y-4 animate-pulse-glow">
@@ -238,6 +247,20 @@ export default async function PlannerHome({
 
                     {s.courses?.title && (
                       <p className="text-xs text-muted mt-1">{s.courses.title}</p>
+                    )}
+
+                    {(s.auto_generated || s.student_edited) && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {s.student_edited ? (
+                          <span className="rounded-full border border-success/30 bg-success-subtle/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-success">
+                            Edited &middot; Protected
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-primary/30 bg-primary-subtle px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+                            Auto-planned
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 

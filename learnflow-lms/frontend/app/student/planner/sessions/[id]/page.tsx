@@ -5,12 +5,13 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import GlowButton from "@/components/ui/GlowButton";
 import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 import type { StudySessionDetail } from "@/lib/types";
-import { formatDateTime, isEmbeddable } from "@/lib/utils";
+import { formatDateTime, isEmbeddable, toLocalInputValue } from "@/lib/utils";
 import {
   attachCourseMaterial,
   deleteSession,
   detachMaterial,
   finishSession,
+  updateStudySession,
   uploadPersonalMaterial,
 } from "@/modules/planner/actions";
 import SessionTimer from "@/modules/planner/components/SessionTimer";
@@ -63,6 +64,11 @@ export default async function SessionPage({
           </h1>
           <p className="text-sm text-muted mt-1.5">
             {formatDateTime(session.planned_start)} &middot; {session.planned_minutes} minutes target
+            {session.student_edited
+              ? " · Protected (edited)"
+              : session.auto_generated
+                ? " · Auto-planned"
+                : ""}
           </p>
         </div>
         <StatusBadge status={session.status} />
@@ -280,6 +286,49 @@ export default async function SessionPage({
               </div>
             )}
           </section>
+
+          {/* Edit Time & Duration (protects session from regeneration) */}
+          {open && (
+            <details className="card space-y-3">
+              <summary className="cursor-pointer text-sm font-semibold text-primary">
+                Move or edit this session
+              </summary>
+              <form action={updateStudySession} className="mt-3 space-y-3 border-t border-border pt-3">
+                <input type="hidden" name="session_id" value={session.id} />
+                <label className="block text-xs font-medium text-muted">
+                  Title
+                  <input name="title" defaultValue={session.title} required className="input mt-1 text-sm" />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-medium text-muted">
+                    Start time
+                    <input
+                      name="planned_start"
+                      type="datetime-local"
+                      defaultValue={toLocalInputValue(new Date(session.planned_start))}
+                      required
+                      className="input mt-1 text-sm"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-muted">
+                    Duration (minutes)
+                    <input
+                      name="planned_minutes"
+                      type="number"
+                      min={5}
+                      max={600}
+                      defaultValue={session.planned_minutes}
+                      required
+                      className="input mt-1 text-sm"
+                    />
+                  </label>
+                </div>
+                <button type="submit" className="btn-ghost text-xs">
+                  Save &amp; Protect from Regeneration
+                </button>
+              </form>
+            </details>
+          )}
 
           {/* Delete Action */}
           <div className="text-right">

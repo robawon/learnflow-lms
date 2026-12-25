@@ -3,7 +3,7 @@ import AppShell from "@/components/ui/AppShell";
 import ProfileSetupState from "@/components/ui/ProfileSetupState";
 import { getOrEnsureServerProfile, getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 
-// Layout for every page under /admin: fetches admin profile, pending applications count, and unread notifications count.
+// Layout for every page under /admin: fetches admin profile and unread notifications count.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const token = await getServerAccessToken();
   if (!token) {
@@ -21,16 +21,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   if (profile.status === "suspended") redirect("/suspended");
   if (profile.status === "pending") redirect("/login?status=pending");
-  if (profile.status === "rejected") redirect("/rejected");
+  if (profile.status === "rejected") redirect("/login?error=" + encodeURIComponent("Your account is inactive."));
 
-  const [countRes, notifRes] = await Promise.all([
-    serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
-      pending: 0,
-    })),
-    serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
-      unread: 0,
-    })),
-  ]);
+  const notifRes = await serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({
+    unread: 0,
+  }));
 
   return (
     <AppShell
@@ -41,12 +36,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       avatarUrl={profile.avatar_signed_url}
       links={[
         { href: "/admin", label: "Users", exact: true },
-        {
-          href: "/admin/applications",
-          label: "Instructor applications",
-          badge: countRes.pending,
-        },
+        { href: "/admin/account-requests", label: "Account requests" },
+        { href: "/admin/departments", label: "Departments" },
         { href: "/admin/courses", label: "Courses" },
+        { href: "/admin/audit-log", label: "Audit log" },
         { href: "/admin/moderation", label: "Moderation" },
         { href: "/notifications", label: "Notifications", badge: notifRes.unread },
         { href: "/admin/settings", label: "Settings" },

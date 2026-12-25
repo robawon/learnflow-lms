@@ -1,6 +1,13 @@
 import { NextFunction, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import { plannerService } from "../services/planner.service";
+import { studyPlanService } from "../services/studyPlan.service";
+
+// Normalizes Express v5 req.params values to a single string.
+function paramStr(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? "";
+  return value ?? "";
+}
 
 // Controller: lists study methods with pagination and optional search filter.
 export async function listStudyMethods(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -290,10 +297,62 @@ export async function createAvailability(req: AuthenticatedRequest, res: Respons
 // Controller: deletes a weekly study availability window.
 export async function deleteAvailability(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    await plannerService.deleteAvailability(req.supabase!, String(req.params.id));
+    await plannerService.deleteAvailability(req.supabase!, paramStr(req.params.id));
     res.status(204).send();
   } catch (err) {
     next(err);
   }
 }
+
+// Controller: returns the student's active study plan, recent plan jobs, and protected/auto counts.
+export async function getMyStudyPlan(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await studyPlanService.getPlanState(req.supabase!, req.user!.id);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: generates or non-destructively regenerates the student's automatic study plan.
+export async function generateMyStudyPlan(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await studyPlanService.generateStudyPlan(req.supabase!, req.user!.id, req.body);
+    res.status(201).json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: edits a study session and marks it student_edited = true so regeneration preserves it.
+export async function updateSession(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await plannerService.updateSession(req.supabase!, paramStr(req.params.id), req.body);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: privacy-safe aggregated study adherence for a course (staff / dept head / admin).
+export async function getCourseStudyAdherence(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await studyPlanService.getCourseAdherence(req.supabase!, paramStr(req.params.id));
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: privacy-safe aggregated study adherence for a department (dept head / admin).
+export async function getDepartmentStudyAdherence(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const { departmentId } = req.query as unknown as { departmentId?: string };
+    const data = await studyPlanService.getDepartmentAdherence(req.supabase!, departmentId ?? null);
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 

@@ -62,20 +62,9 @@ export default async function PublicNav() {
                 Dashboard &rarr;
               </Link>
             ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="hidden sm:inline-flex whitespace-nowrap px-3 py-2 text-sm font-medium text-main transition hover:text-primary"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/register"
-                  className="btn whitespace-nowrap px-5 py-2 text-sm"
-                >
-                  Get started
-                </Link>
-              </>
+              <Link href="/login" className="btn whitespace-nowrap px-5 py-2 text-sm">
+                Sign in
+              </Link>
             )}
           </div>
         </div>

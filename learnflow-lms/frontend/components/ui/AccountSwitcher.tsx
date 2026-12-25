@@ -3,63 +3,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { ApiClientError, apiFetch, apiFetchPaginated } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
-import type { LinkedAccount, Role, SwitchAccountResponse } from "@/lib/types";
+import type { AccountStatus, Role } from "@/lib/types";
 
-type SwitcherStorageMode = "database" | "local_fallback";
-
-// Builds a per-user localStorage key for storing verified account metadata only (never passwords or tokens).
-function getLocalAccountsKey(userEmail?: string | null, userName?: string): string {
-  const owner = (userEmail || userName || "current").trim().toLowerCase();
-  return `learnflow_linked_accounts_${owner}`;
-}
-
-// Reads safe metadata-only linked accounts from localStorage (strips any unexpected fields).
-function readLocalAccounts(storageKey: string): LinkedAccount[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item) => item && typeof item.linked_user_id === "string" && typeof item.email === "string")
-      .map((item) => ({
-        id: String(item.id || item.linked_user_id),
-        linked_user_id: String(item.linked_user_id),
-        full_name: String(item.full_name || "LearnFlow User"),
-        email: String(item.email),
-        role: item.role as Role,
-        status: (item.status || "active") as LinkedAccount["status"],
-        avatar_url: typeof item.avatar_url === "string" ? item.avatar_url : null,
-        last_verified_at: String(item.last_verified_at || new Date().toISOString()),
-        created_at: String(item.created_at || new Date().toISOString()),
-      }));
-  } catch {
-    return [];
-  }
-}
-
-// Writes safe metadata-only linked accounts to localStorage.
-function writeLocalAccounts(storageKey: string, items: LinkedAccount[]) {
-  if (typeof window === "undefined") return;
-  try {
-    const sanitized = items.map((item) => ({
-      id: item.id,
-      linked_user_id: item.linked_user_id,
-      full_name: item.full_name,
-      email: item.email,
-      role: item.role,
-      status: item.status,
-      avatar_url: item.avatar_url ?? null,
-      last_verified_at: item.last_verified_at,
-      created_at: item.created_at,
-    }));
-    window.localStorage.setItem(storageKey, JSON.stringify(sanitized));
-  } catch {
-    // Ignore storage quota errors silently.
-  }
+interface RememberedAccount {
+  id: string;
+  full_name: string;
+  email: string | null;
+  user_code: string | null;
+  role: Role;
+  status: AccountStatus;
+  last_used_at: string;
 }
 
 // Extracts up to two uppercase initials for account avatars.
@@ -75,8 +29,13 @@ function getInitials(name: string): string {
   );
 }
 
-// Dynamic, scrollable Switch Account pop-out supporting credential-verified linking,
-// live password re-verification on switch, search, unlinking, and role-safe redirects.
+// Formats role codes cleanly for badges.
+function formatRoleLabel(role: string): string {
+  return role.replace(/_/g, " ");
+}
+
+// Passwordless Switch Account pop-out backed exclusively by an AES-256-GCM encrypted
+// httpOnly cookie (rotated refresh tokens live only on the server; zero localStorage or passwords).
 export default function AccountSwitcher({
   userName,
   userEmail,
@@ -98,75 +57,68 @@ export default function AccountSwitcher({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"list" | "link">("list");
+  const [mode, setMode] = useState<"list" | "add">("list");
 
-  const [accounts, setAccounts] = useState<LinkedAccount[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<RememberedAccount[]>([]);
   const [loading, setLoading] = useState(false);
-  const [storageMode, setStorageMode] = useState<SwitcherStorageMode>("database");
   const [search, setSearch] = useState("");
 
-  const [linkEmail, setLinkEmail] = useState("");
-  const [linkPassword, setLinkPassword] = useState("");
-  const [linking, setLinking] = useState(false);
+  const [addIdentifier, setAddIdentifier] = useState("");
+  const [addPassword, setAddPassword] = useState("");
+  const [rememberAdded, setRememberAdded] = useState(false);
+  const [submittingAdd, setSubmittingAdd] = useState(false);
 
-  const [activeSwitchId, setActiveSwitchId] = useState<string | null>(null);
-  const [switchPassword, setSwitchPassword] = useState("");
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [togglingCurrent, setTogglingCurrent] = useState(false);
+  const [signingOutAll, setSigningOutAll] = useState(false);
 
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const localKey = useMemo(() => getLocalAccountsKey(userEmail, userName), [userEmail, userName]);
-
-  // Establishes a real Supabase session in browser + syncs HTTP-only cookie and reloads /dashboard.
-  async function applySwitchedSession(result: SwitchAccountResponse) {
-    const supabase = createClient();
-    const { error: setErr } = await supabase.auth.setSession({
-      access_token: result.session.access_token,
-      refresh_token: result.session.refresh_token,
-    });
-    if (setErr) {
-      throw new Error(setErr.message);
+  // Clean up any legacy metadata-only localStorage keys from the previous switcher implementation.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith("learnflow_linked_accounts_")) {
+          toRemove.push(key);
+        }
+      }
+      toRemove.forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+      // Ignore storage access errors.
     }
+  }, []);
 
-    const cookieRes = await fetch("/auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ access_token: result.session.access_token }),
-    });
-    if (!cookieRes.ok) {
-      throw new Error("Could not sync the switched session cookie. Please try again.");
-    }
-
-    setSwitchPassword("");
-    setActiveSwitchId(null);
-    setOpen(false);
-    window.location.assign("/dashboard");
-  }
-
-  // Loads linked accounts from the backend API, seamlessly falling back to metadata-only localStorage if DB tables are absent.
+  // Loads remembered accounts from the server-decrypted httpOnly cookie (safe metadata only).
   async function loadAccounts() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetchPaginated<LinkedAccount, { storage?: SwitcherStorageMode } | undefined>(
-        "/account-switcher"
-      );
-      if (res.meta?.storage === "local_fallback") {
-        setStorageMode("local_fallback");
-        setAccounts(readLocalAccounts(localKey));
-      } else {
-        setStorageMode("database");
-        setAccounts(Array.isArray(res.data) ? res.data : []);
+      const supabase = createClient();
+      const [sessionRes, cookieRes] = await Promise.all([
+        supabase.auth.getSession(),
+        fetch("/auth/accounts", {
+          cache: "no-store",
+          credentials: "same-origin",
+        }),
+      ]);
+
+      setCurrentUserId(sessionRes.data.session?.user?.id ?? null);
+
+      if (!cookieRes.ok) {
+        setError("Could not load saved accounts.");
+        return;
       }
-    } catch (err) {
-      if (err instanceof ApiClientError && err.code === "SWITCHER_SCHEMA_MISSING") {
-        setStorageMode("local_fallback");
-        setAccounts(readLocalAccounts(localKey));
-      } else {
-        setError(err instanceof Error ? err.message : "Could not load linked accounts.");
-      }
+
+      const json = (await cookieRes.json()) as { data?: RememberedAccount[] };
+      setAccounts(Array.isArray(json.data) ? json.data : []);
+    } catch {
+      setError("Could not load saved accounts.");
     } finally {
       setLoading(false);
     }
@@ -176,7 +128,6 @@ export default function AccountSwitcher({
     if (!open) return;
     void loadAccounts();
 
-    // Closes pop-out when clicking outside or pressing Escape.
     function handlePointerDown(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -194,193 +145,308 @@ export default function AccountSwitcher({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const filteredAccounts = useMemo(() => {
+  const isCurrentRemembered = useMemo(
+    () => Boolean(currentUserId && accounts.some((a) => a.id === currentUserId)),
+    [accounts, currentUserId]
+  );
+
+  const otherAccounts = useMemo(() => {
+    const others = currentUserId ? accounts.filter((a) => a.id !== currentUserId) : accounts;
     const q = search.trim().toLowerCase();
-    if (!q) return accounts;
-    return accounts.filter(
+    if (!q) return others;
+    return others.filter(
       (a) =>
         a.full_name.toLowerCase().includes(q) ||
         (a.email ?? "").toLowerCase().includes(q) ||
+        (a.user_code ?? "").toLowerCase().includes(q) ||
         a.role.toLowerCase().includes(q)
     );
-  }, [accounts, search]);
+  }, [accounts, currentUserId, search]);
 
-  // Saves a verified account's non-sensitive metadata into the local fallback list.
-  function saveLocalAccountMetadata(verified: LinkedAccount) {
-    const existing = readLocalAccounts(localKey);
-    const next = [verified, ...existing.filter((a) => a.linked_user_id !== verified.linked_user_id)];
-    writeLocalAccounts(localKey, next);
-    setAccounts(next);
+  // Routes user cleanly after establishing a new session.
+  function navigateForUser(user: { role?: string; status?: string; must_change_password?: boolean }) {
+    if (user.status === "suspended") {
+      window.location.assign("/suspended");
+      return;
+    }
+    if (user.must_change_password) {
+      window.location.assign("/change-password");
+      return;
+    }
+    window.location.assign("/dashboard");
   }
 
-  // Verifies credentials via backend and links an existing active LearnFlow account.
-  // In local_fallback mode, verifies live via /account-switcher/direct-switch and saves metadata only.
-  async function handleLinkSubmit(e: React.FormEvent, switchNow = false) {
-    e.preventDefault();
-    if (linking) return;
-    setLinking(true);
+  // Opt-in toggle to remember or forget the currently active account on this device.
+  async function handleToggleRememberCurrent() {
+    if (togglingCurrent || !currentUserId) return;
+    setTogglingCurrent(true);
     setError(null);
     setMsg(null);
-    const email = linkEmail.trim();
-    const password = linkPassword;
 
     try {
-      if (storageMode === "local_fallback" || switchNow) {
-        const result = await apiFetch<SwitchAccountResponse>("/account-switcher/direct-switch", {
-          method: "POST",
-          body: JSON.stringify({ email, password }),
+      if (isCurrentRemembered) {
+        const res = await fetch(`/auth/accounts/${encodeURIComponent(currentUserId)}`, {
+          method: "DELETE",
+          headers: { "X-Requested-With": "LearnFlow" },
+          credentials: "same-origin",
         });
-
-        const now = new Date().toISOString();
-        const metadata: LinkedAccount = {
-          id: result.user.id,
-          linked_user_id: result.user.id,
-          full_name: result.user.full_name,
-          email: result.user.email,
-          role: result.user.role,
-          status: result.user.status,
-          avatar_url: (result.user as { avatar_url?: string | null }).avatar_url ?? null,
-          last_verified_at: now,
-          created_at: now,
-        };
-
-        if (storageMode === "local_fallback") {
-          saveLocalAccountMetadata(metadata);
+        const json = (await res.json().catch(() => null)) as {
+          data?: RememberedAccount[];
+          error?: { message?: string };
+        } | null;
+        if (!res.ok) {
+          throw new Error(json?.error?.message || "Could not remove this account.");
         }
-
-        if (switchNow) {
-          setLinkEmail("");
-          setLinkPassword("");
-          await applySwitchedSession(result);
-          return;
+        setAccounts(Array.isArray(json?.data) ? json.data : []);
+        setMsg("This account will no longer be remembered on this device.");
+      } else {
+        const supabase = createClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token || !session.refresh_token) {
+          throw new Error("Active session unavailable. Please sign in again.");
         }
-
-        setLinkEmail("");
-        setLinkPassword("");
-        setMode("list");
-        setMsg(`Verified and saved ${metadata.full_name} (${metadata.role}).`);
-        return;
+        const res = await fetch("/auth/accounts", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "LearnFlow",
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+          }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          data?: RememberedAccount[];
+          error?: { message?: string };
+        } | null;
+        if (!res.ok) {
+          throw new Error(json?.error?.message || "Could not remember this account.");
+        }
+        setAccounts(Array.isArray(json?.data) ? json.data : []);
+        setMsg("Current account remembered on this device for quick switching.");
       }
-
-      const created = await apiFetch<LinkedAccount>("/account-switcher/link", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      setAccounts((prev) => [created, ...prev.filter((a) => a.linked_user_id !== created.linked_user_id)]);
-      setLinkEmail("");
-      setLinkPassword("");
-      setMode("list");
-      setMsg(`Linked ${created.full_name} (${created.role}).`);
     } catch (err) {
-      if (err instanceof ApiClientError && err.code === "SWITCHER_SCHEMA_MISSING") {
-        // Retry seamlessly through live direct-switch verification if DB migration was removed/missing.
-        try {
-          setStorageMode("local_fallback");
-          const result = await apiFetch<SwitchAccountResponse>("/account-switcher/direct-switch", {
-            method: "POST",
-            body: JSON.stringify({ email, password }),
-          });
-          const now = new Date().toISOString();
-          const metadata: LinkedAccount = {
-            id: result.user.id,
-            linked_user_id: result.user.id,
-            full_name: result.user.full_name,
-            email: result.user.email,
-            role: result.user.role,
-            status: result.user.status,
-            avatar_url: (result.user as { avatar_url?: string | null }).avatar_url ?? null,
-            last_verified_at: now,
-            created_at: now,
-          };
-          saveLocalAccountMetadata(metadata);
-          setLinkEmail("");
-          setLinkPassword("");
-          if (switchNow) {
-            await applySwitchedSession(result);
-            return;
-          }
-          setMode("list");
-          setMsg(`Verified and saved ${metadata.full_name} (${metadata.role}).`);
-          return;
-        } catch (fallbackErr) {
-          setError(fallbackErr instanceof Error ? fallbackErr.message : "Invalid email or password.");
-          return;
-        }
-      }
-      setError(err instanceof Error ? err.message : "Invalid email or password.");
+      setError(err instanceof Error ? err.message : "Could not update remembered account.");
     } finally {
-      setLinking(false);
+      setTogglingCurrent(false);
     }
   }
 
-  // Re-verifies target password on the server, establishes the real Supabase session, syncs cookie, and routes to /dashboard.
-  async function handleSwitchConfirm(account: LinkedAccount) {
-    if (switchingId || !switchPassword) return;
-    setSwitchingId(account.linked_user_id);
+  // Passwordlessly switches to a remembered account using its server-encrypted refresh token.
+  async function handlePasswordlessSwitch(account: RememberedAccount) {
+    if (switchingId) return;
+    setSwitchingId(account.id);
     setError(null);
     setMsg(null);
-    try {
-      const result =
-        storageMode === "local_fallback" && account.email
-          ? await apiFetch<SwitchAccountResponse>("/account-switcher/direct-switch", {
-              method: "POST",
-              body: JSON.stringify({
-                email: account.email,
-                password: switchPassword,
-              }),
-            })
-          : await apiFetch<SwitchAccountResponse>("/account-switcher/switch", {
-              method: "POST",
-              body: JSON.stringify({
-                linkedUserId: account.linked_user_id,
-                password: switchPassword,
-              }),
-            });
 
-      await applySwitchedSession(result);
+    try {
+      const res = await fetch("/auth/accounts/switch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "LearnFlow",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ userId: account.id }),
+      });
+
+      const json = (await res.json().catch(() => null)) as {
+        data?: {
+          user: { role?: string; status?: string; must_change_password?: boolean };
+          session: { access_token: string; refresh_token: string };
+          accounts?: RememberedAccount[];
+        };
+        accounts?: RememberedAccount[];
+        error?: { code?: string; message?: string };
+      } | null;
+
+      if (!res.ok || !json?.data?.session) {
+        if (Array.isArray(json?.accounts)) {
+          setAccounts(json.accounts);
+        }
+        // If session expired/revoked, prefill add form so the user can sign back in effortlessly.
+        if (json?.error?.code === "SAVED_SESSION_EXPIRED") {
+          setAddIdentifier(account.user_code || account.email || "");
+          setAddPassword("");
+          setMode("add");
+        }
+        setError(json?.error?.message || "This saved session expired. Please sign in again.");
+        setSwitchingId(null);
+        return;
+      }
+
+      const supabase = createClient();
+      const { error: setErr } = await supabase.auth.setSession({
+        access_token: json.data.session.access_token,
+        refresh_token: json.data.session.refresh_token,
+      });
+      if (setErr) {
+        throw new Error(setErr.message);
+      }
+
+      setOpen(false);
+      navigateForUser(json.data.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid email or password.");
+      setError(err instanceof Error ? err.message : "Could not switch accounts.");
       setSwitchingId(null);
     }
   }
 
-  // Removes a linked account belonging to the signed-in user.
-  async function handleRemove(account: LinkedAccount) {
+  // Signs in to another account by User ID or email, optionally remembering it on this device.
+  async function handleAddAccountSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (submittingAdd) return;
+
+    const cleanId = addIdentifier.trim();
+    if (!cleanId || !addPassword) {
+      setError("Enter an ID or email and password.");
+      return;
+    }
+
+    setSubmittingAdd(true);
+    setError(null);
+    setMsg(null);
+
+    try {
+      let accessToken: string | null = null;
+      let refreshToken: string | null = null;
+      let nextUser: { role?: string; status?: string; must_change_password?: boolean } = {};
+
+      const apiRes = await fetch("/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: cleanId, password: addPassword }),
+      });
+
+      if (apiRes.ok) {
+        const json = (await apiRes.json()) as {
+          data?: {
+            session?: { access_token: string; refresh_token: string };
+            user?: { role?: string; status?: string; must_change_password?: boolean };
+          };
+        };
+        accessToken = json.data?.session?.access_token ?? null;
+        refreshToken = json.data?.session?.refresh_token ?? null;
+        nextUser = json.data?.user ?? {};
+      } else {
+        const apiBody = (await apiRes.json().catch(() => null)) as {
+          error?: { code?: string; message?: string };
+        } | null;
+
+        if (apiBody?.error?.code === "ID_LOGIN_NOT_CONFIGURED" && cleanId.includes("@")) {
+          const supabase = createClient();
+          const { data, error: signErr } = await supabase.auth.signInWithPassword({
+            email: cleanId,
+            password: addPassword,
+          });
+          if (signErr || !data.session) {
+            throw new Error("Invalid ID, email, or password.");
+          }
+          accessToken = data.session.access_token;
+          refreshToken = data.session.refresh_token;
+        } else {
+          throw new Error(apiBody?.error?.message || "Invalid ID, email, or password.");
+        }
+      }
+
+      if (!accessToken || !refreshToken) {
+        throw new Error("Could not sign in to that account.");
+      }
+
+      const supabase = createClient();
+      const { error: setErr } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (setErr) throw new Error(setErr.message);
+
+      const sessionRes = await fetch("/auth/session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "LearnFlow",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          remember: rememberAdded,
+        }),
+      });
+      if (!sessionRes.ok) {
+        throw new Error("Signed in, but could not update the browser session cookie.");
+      }
+
+      setAddIdentifier("");
+      setAddPassword("");
+      setRememberAdded(false);
+      setOpen(false);
+      navigateForUser(nextUser);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Invalid ID, email, or password.");
+    } finally {
+      setSubmittingAdd(false);
+    }
+  }
+
+  // Forgets one remembered account from the encrypted device cookie.
+  async function handleForget(account: RememberedAccount) {
     if (removingId) return;
-    setRemovingId(account.linked_user_id);
+    setRemovingId(account.id);
     setError(null);
     setMsg(null);
     try {
-      if (storageMode === "local_fallback") {
-        const next = accounts.filter((a) => a.linked_user_id !== account.linked_user_id);
-        writeLocalAccounts(localKey, next);
-        setAccounts(next);
-      } else {
-        await apiFetch(`/account-switcher/${account.linked_user_id}`, { method: "DELETE" });
-        setAccounts((prev) => prev.filter((a) => a.linked_user_id !== account.linked_user_id));
+      const res = await fetch(`/auth/accounts/${encodeURIComponent(account.id)}`, {
+        method: "DELETE",
+        headers: { "X-Requested-With": "LearnFlow" },
+        credentials: "same-origin",
+      });
+      const json = (await res.json().catch(() => null)) as {
+        data?: RememberedAccount[];
+        error?: { message?: string };
+      } | null;
+      if (!res.ok) {
+        throw new Error(json?.error?.message || "Could not remove saved account.");
       }
-      if (activeSwitchId === account.linked_user_id) {
-        setActiveSwitchId(null);
-        setSwitchPassword("");
-      }
-      setMsg(`Removed ${account.full_name} from linked accounts.`);
+      setAccounts(Array.isArray(json?.data) ? json.data : []);
+      setMsg(`Removed ${account.full_name} from this device.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove linked account.");
+      setError(err instanceof Error ? err.message : "Could not remove saved account.");
     } finally {
       setRemovingId(null);
     }
   }
 
-  // Resets modal state cleanly when toggling between list and link views.
-  function openLinkMode() {
-    setMode("link");
+  // Signs out of all accounts and clears the encrypted device cookie.
+  async function handleSignOutAll() {
+    if (signingOutAll) return;
+    setSigningOutAll(true);
     setError(null);
-    setMsg(null);
-    setActiveSwitchId(null);
-    setSwitchPassword("");
+    try {
+      const res = await fetch("/auth/signout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "X-Requested-With": "LearnFlow",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ scope: "all" }),
+      });
+      if (!res.ok) {
+        throw new Error("Could not sign out of all accounts.");
+      }
+      window.location.assign("/login");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sign out of all accounts.");
+      setSigningOutAll(false);
+    }
   }
 
   const popoverPosition =
@@ -443,7 +509,7 @@ export default function AccountSwitcher({
         <div
           role="dialog"
           aria-label="Switch account"
-          className={`absolute z-[70] ${popoverPosition} flex max-h-[min(34rem,calc(100vh-3rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl`}
+          className={`absolute z-[70] ${popoverPosition} flex max-h-[min(35rem,calc(100vh-3rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl`}
         >
           {/* Current Account Header */}
           <div className="border-b border-border/70 bg-surface-2/50 p-3.5">
@@ -478,11 +544,27 @@ export default function AccountSwitcher({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-main">{userName}</p>
                 {userEmail && <p className="truncate text-[11px] text-muted">{userEmail}</p>}
-                <div className="mt-1 flex items-center gap-1.5">
-                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold capitalize text-primary">
-                    {userRole ?? roleLabel}
-                  </span>
-                  <StatusBadge status="active" size="sm" />
+                <div className="mt-1 flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold capitalize text-primary">
+                      {formatRoleLabel(userRole ?? roleLabel)}
+                    </span>
+                    <StatusBadge status="active" size="sm" />
+                  </div>
+                  {currentUserId && (
+                    <button
+                      type="button"
+                      disabled={togglingCurrent}
+                      onClick={() => void handleToggleRememberCurrent()}
+                      className="text-[10px] font-semibold text-primary hover:underline disabled:opacity-50"
+                    >
+                      {togglingCurrent
+                        ? "..."
+                        : isCurrentRemembered
+                          ? "Forget device"
+                          : "Remember"}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -504,12 +586,12 @@ export default function AccountSwitcher({
             </div>
           )}
 
-          {/* Body: Scrollable Account List OR Add/Link Form */}
+          {/* Body: Scrollable Remembered List OR Add Account Form */}
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-            {mode === "link" ? (
-              <form onSubmit={handleLinkSubmit} className="space-y-3">
+            {mode === "add" ? (
+              <form onSubmit={handleAddAccountSubmit} className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-main">Link existing account</p>
+                  <p className="text-xs font-semibold text-main">Sign in to another account</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -522,190 +604,154 @@ export default function AccountSwitcher({
                   </button>
                 </div>
                 <p className="text-[11px] leading-relaxed text-muted">
-                  Verify an existing active LearnFlow account with its email and password. Passwords are never saved.
+                  Use an institutional ID or email and password. Passwords are never saved.
                 </p>
                 <label className="block text-[11px] font-semibold text-muted">
-                  Account email
+                  User ID or email
                   <input
-                    type="email"
+                    type="text"
                     required
-                    value={linkEmail}
-                    onChange={(e) => setLinkEmail(e.target.value)}
-                    placeholder="name@example.com"
+                    value={addIdentifier}
+                    onChange={(e) => setAddIdentifier(e.target.value)}
+                    placeholder="0001/26 or name@learnflow.edu"
                     className="input mt-1 py-1.5 text-xs"
                     autoComplete="username"
                   />
                 </label>
                 <label className="block text-[11px] font-semibold text-muted">
-                  Account password
+                  Password
                   <input
                     type="password"
                     required
-                    value={linkPassword}
-                    onChange={(e) => setLinkPassword(e.target.value)}
+                    value={addPassword}
+                    onChange={(e) => setAddPassword(e.target.value)}
                     placeholder="Enter password"
                     className="input mt-1 py-1.5 text-xs"
                     autoComplete="current-password"
                   />
                 </label>
-                <div className="flex flex-col gap-2">
-                  <button
-                    type="submit"
-                    disabled={linking}
-                    className="btn w-full py-2 text-xs disabled:opacity-60"
-                  >
-                    {linking ? "Verifying..." : "Verify & Save Account"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={linking || !linkEmail.trim() || !linkPassword}
-                    onClick={(e) => void handleLinkSubmit(e, true)}
-                    className="btn-ghost w-full py-2 text-xs disabled:opacity-60"
-                  >
-                    {linking ? "Switching..." : "Verify & Switch Now"}
-                  </button>
-                </div>
+                <label className="flex items-start gap-2 text-[11px] text-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberAdded}
+                    onChange={(e) => setRememberAdded(e.target.checked)}
+                    className="mt-0.5 rounded border-border accent-primary"
+                  />
+                  <span>
+                    <span className="font-semibold text-main">Remember on this device</span>
+                    <span className="block text-[10px] text-muted">
+                      Only check on a personal device to switch back without re-entering a password.
+                    </span>
+                  </span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={submittingAdd || !addIdentifier.trim() || !addPassword}
+                  className="btn w-full py-2 text-xs disabled:opacity-60"
+                >
+                  {submittingAdd ? "Signing in..." : "Sign in & switch"}
+                </button>
               </form>
             ) : (
               <>
-                <>
-                    {accounts.length >= 2 && (
-                      <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Filter linked accounts..."
-                        className="input py-1.5 text-xs"
-                        aria-label="Filter linked accounts"
-                      />
-                    )}
+                {otherAccounts.length >= 2 && (
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter saved accounts..."
+                    className="input py-1.5 text-xs"
+                    aria-label="Filter saved accounts"
+                  />
+                )}
 
-                    <div className="space-y-2">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                        Linked Accounts ({filteredAccounts.length})
-                      </p>
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                    Remembered on this device ({otherAccounts.length})
+                  </p>
 
-                      {loading ? (
-                        <p className="py-3 text-center text-xs text-muted">Loading linked accounts...</p>
-                      ) : filteredAccounts.length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted">
-                          {accounts.length === 0
-                            ? "No linked accounts yet. Add an existing account below."
-                            : "No linked accounts match your search."}
-                        </p>
-                      ) : (
-                        filteredAccounts.map((acc) => {
-                          const isPrompting = activeSwitchId === acc.linked_user_id;
-                          const isSwitching = switchingId === acc.linked_user_id;
-                          const isRemoving = removingId === acc.linked_user_id;
-                          const isActive = acc.status === "active";
+                  {loading ? (
+                    <p className="py-3 text-center text-xs text-muted">Loading saved accounts...</p>
+                  ) : otherAccounts.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted">
+                      No other accounts remembered yet. Sign in to another account below and check &ldquo;Remember on this device&rdquo; on a personal device.
+                    </p>
+                  ) : (
+                    otherAccounts.map((acc) => {
+                      const isSwitching = switchingId === acc.id;
+                      const isRemoving = removingId === acc.id;
+                      const isActive = acc.status === "active";
 
-                          return (
-                            <div
-                              key={acc.linked_user_id}
-                              className="rounded-xl border border-border bg-surface-2/40 p-2.5 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
-                                    {getInitials(acc.full_name)}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="truncate text-xs font-semibold text-main">
-                                      {acc.full_name}
-                                    </p>
-                                    <p className="truncate text-[11px] text-muted">
-                                      {acc.email ?? "No email"}
-                                    </p>
-                                    <div className="mt-1 flex items-center gap-1.5">
-                                      <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold capitalize text-main border border-border">
-                                        {acc.role}
-                                      </span>
-                                      {!isActive && <StatusBadge status={acc.status} size="sm" />}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  disabled={isRemoving}
-                                  onClick={() => handleRemove(acc)}
-                                  aria-label={`Remove ${acc.full_name}`}
-                                  title="Unlink account"
-                                  className="rounded-md px-1.5 py-1 text-[10px] font-semibold text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-                                >
-                                  {isRemoving ? "..." : "Remove"}
-                                </button>
+                      return (
+                        <div
+                          key={acc.id}
+                          className="rounded-xl border border-border bg-surface-2/40 p-2.5 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
+                                {getInitials(acc.full_name)}
                               </div>
-
-                              {isPrompting ? (
-                                <div className="space-y-1.5 pt-1 border-t border-border/60">
-                                  <input
-                                    type="password"
-                                    value={switchPassword}
-                                    onChange={(e) => setSwitchPassword(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        void handleSwitchConfirm(acc);
-                                      }
-                                    }}
-                                    placeholder={`Password for ${acc.full_name}`}
-                                    className="input py-1.5 text-xs"
-                                    autoFocus
-                                  />
-                                  <div className="flex gap-1.5">
-                                    <button
-                                      type="button"
-                                      disabled={isSwitching || !switchPassword}
-                                      onClick={() => handleSwitchConfirm(acc)}
-                                      className="btn flex-1 py-1.5 text-[11px] disabled:opacity-60"
-                                    >
-                                      {isSwitching ? "Switching..." : "Confirm Switch"}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveSwitchId(null);
-                                        setSwitchPassword("");
-                                      }}
-                                      className="btn-ghost py-1.5 px-2.5 text-[11px]"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-main">
+                                  {acc.full_name}
+                                </p>
+                                <p className="truncate text-[11px] text-muted">
+                                  {acc.user_code ? `${acc.user_code} · ` : ""}
+                                  {acc.email ?? "No email"}
+                                </p>
+                                <div className="mt-1 flex items-center gap-1.5">
+                                  <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold capitalize text-main border border-border">
+                                    {formatRoleLabel(acc.role)}
+                                  </span>
+                                  {!isActive && <StatusBadge status={acc.status} size="sm" />}
                                 </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={!isActive}
-                                  onClick={() => {
-                                    setActiveSwitchId(acc.linked_user_id);
-                                    setSwitchPassword("");
-                                    setError(null);
-                                    setMsg(null);
-                                  }}
-                                  className="w-full rounded-lg border border-border bg-surface py-1.5 text-[11px] font-semibold text-main transition hover:border-primary hover:text-primary disabled:opacity-50"
-                                >
-                                  {isActive ? "Switch to this account" : `Unavailable (${acc.status})`}
-                                </button>
-                              )}
+                              </div>
                             </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </>
+
+                            <button
+                              type="button"
+                              disabled={isRemoving || isSwitching}
+                              onClick={() => void handleForget(acc)}
+                              aria-label={`Remove ${acc.full_name}`}
+                              title="Forget on this device"
+                              className="rounded-md px-1.5 py-1 text-[10px] font-semibold text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-50"
+                            >
+                              {isRemoving ? "..." : "Remove"}
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={!isActive || Boolean(switchingId)}
+                            onClick={() => void handlePasswordlessSwitch(acc)}
+                            className="w-full rounded-lg border border-border bg-surface py-1.5 text-[11px] font-semibold text-main transition hover:border-primary hover:text-primary disabled:opacity-50"
+                          >
+                            {isSwitching
+                              ? "Switching..."
+                              : isActive
+                                ? "Switch account"
+                                : `Unavailable (${acc.status})`}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </>
             )}
           </div>
 
           {/* Pop-out Footer Actions */}
           <div className="border-t border-border/70 bg-surface-2/40 p-3 flex flex-col gap-2">
-            {mode !== "link" && (
+            {mode !== "add" && (
               <button
                 type="button"
-                onClick={openLinkMode}
+                onClick={() => {
+                  setMode("add");
+                  setError(null);
+                  setMsg(null);
+                }}
                 className="btn-ghost w-full px-3 py-2 text-xs"
               >
                 + Add / Switch Account
@@ -719,14 +765,26 @@ export default function AccountSwitcher({
               >
                 Profile
               </Link>
-              <form action="/auth/signout" method="post">
-                <button
-                  type="submit"
-                  className="text-xs font-semibold text-danger hover:underline"
-                >
-                  Sign out
-                </button>
-              </form>
+              <div className="flex items-center gap-3">
+                {accounts.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={signingOutAll}
+                    onClick={() => void handleSignOutAll()}
+                    className="text-xs font-semibold text-muted hover:text-danger disabled:opacity-50"
+                  >
+                    {signingOutAll ? "Signing out..." : "Sign out of all"}
+                  </button>
+                )}
+                <form action="/auth/signout" method="post">
+                  <button
+                    type="submit"
+                    className="text-xs font-semibold text-danger hover:underline"
+                  >
+                    Sign out
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         </div>

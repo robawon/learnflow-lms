@@ -40,6 +40,21 @@ export async function setUserStatusAdmin(req: AuthenticatedRequest, res: Respons
   }
 }
 
+// Controller (Admin): assigns a user to a department.
+export async function setUserDepartmentAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const data = await adminService.setUserDepartment(
+      req.supabase!,
+      req.user!.id,
+      String(req.params.id),
+      req.body.department_id
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Controller (Admin): lists all courses across the platform.
 export async function listCoursesAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {

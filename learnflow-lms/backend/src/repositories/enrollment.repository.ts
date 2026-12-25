@@ -97,7 +97,7 @@ export class EnrollmentRepository {
     return query;
   }
 
-  // Instructor: lists enrollments for a course with pagination and filtering.
+  // Instructor/DeptHead: lists enrollments for a course with pagination and filtering.
   async listByCourse(
     supabase: SupabaseClient,
     courseId: string,
@@ -106,7 +106,7 @@ export class EnrollmentRepository {
     const { from, to } = getPaginationRange(params.page, params.pageSize);
     let query = supabase
       .from("enrollments")
-      .select("*, profiles(id, full_name, email)", { count: "exact" })
+      .select("*, profiles(id, full_name, email, user_code, study_year, section)", { count: "exact" })
       .eq("course_id", courseId)
       .order("enrolled_at", { ascending: false })
       .range(from, to);
@@ -114,7 +114,19 @@ export class EnrollmentRepository {
     if (params.status && params.status !== "all") {
       query = query.eq("status", params.status);
     }
-    return query;
+    const primary = await query;
+    if (!primary.error) return primary;
+
+    let fallback = supabase
+      .from("enrollments")
+      .select("*, profiles(id, full_name, email)", { count: "exact" })
+      .eq("course_id", courseId)
+      .order("enrolled_at", { ascending: false })
+      .range(from, to);
+    if (params.status && params.status !== "all") {
+      fallback = fallback.eq("status", params.status);
+    }
+    return fallback;
   }
 
   // Instructor: updates an enrollment's status.

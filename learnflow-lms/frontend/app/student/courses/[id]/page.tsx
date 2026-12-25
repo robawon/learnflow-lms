@@ -6,7 +6,6 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import { getServerAccessToken, serverApiFetch, serverApiFetchPaginated } from "@/lib/api/server";
 import type { Announcement, CourseDetail, CourseQuizItem } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
-import { withdrawFromCourse } from "@/modules/lms/actions/enrollment";
 
 // Student course view: loads course lessons, quizzes, announcements, Q&A link, and certificate claim card from Express.
 export default async function StudentCourse({ params }: { params: { id: string } }) {
@@ -125,23 +124,14 @@ export default async function StudentCourse({ params }: { params: { id: string }
         </div>
       </section>
 
-      {/* Course Enrollment Management */}
+      {/* Institutional Enrollment Notice */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2/50 p-4">
         <div>
-          <p className="text-sm font-medium text-main">Leave this course?</p>
+          <p className="text-sm font-medium text-main">Enrollment managed by your department</p>
           <p className="text-xs text-muted">
-            Withdrawing removes your active enrollment. You can re-enroll later if open.
+            To transfer or drop this course, contact your department head or administrator.
           </p>
         </div>
-        <form action={withdrawFromCourse}>
-          <input type="hidden" name="course_id" value={course.id} />
-          <button
-            type="submit"
-            className="rounded-xl border border-danger/30 px-4 py-2 text-xs font-semibold text-danger hover:bg-danger-subtle transition"
-          >
-            Withdraw from course
-          </button>
-        </form>
       </section>
     </div>
   );
