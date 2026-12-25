@@ -155,7 +155,7 @@ export function BentoBarChart({
               : "bg-primary-hover";
 
           return (
-            <div key={item.label} className="group flex flex-1 flex-col items-center gap-2 h-full justify-end min-w-0">
+            <div key={`${item.label}-${idx}`} className="group flex flex-1 flex-col items-center gap-2 h-full justify-end min-w-0">
               <span className="text-[10px] font-semibold text-muted tabular-nums opacity-80 group-hover:opacity-100 group-hover:text-main transition">
                 {item.value}
                 {unit}

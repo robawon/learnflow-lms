@@ -5,7 +5,7 @@ import Link from "next/link";
 export default function AreaNav({ title, links }: { title: string; links: { href: string; label: string }[] }) {
   return (
     <header className="border-b bg-white">
-      <div className="flex w-full items-center justify-between px-6 py-3 lg:px-10">
+      <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3">
         <div className="flex items-center gap-6">
           <span className="font-semibold">{title}</span>
           {links.map((l) => (

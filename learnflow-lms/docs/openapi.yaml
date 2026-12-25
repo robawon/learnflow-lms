@@ -195,6 +195,30 @@ components:
         code: { type: string }
         file_path: { type: string, nullable: true }
         issued_at: { type: string, format: date-time }
+    StudyProgressDay:
+      type: object
+      required: [date, minutes]
+      properties:
+        date: { type: string, format: date }
+        minutes: { type: integer, minimum: 0 }
+    StudyProgress:
+      type: object
+      required:
+        - current_streak_days
+        - longest_streak_days
+        - minutes_this_week
+        - weekly_goal_minutes
+        - last_7_days
+      properties:
+        current_streak_days: { type: integer, minimum: 0 }
+        longest_streak_days: { type: integer, minimum: 0 }
+        minutes_this_week: { type: integer, minimum: 0 }
+        weekly_goal_minutes: { type: integer, minimum: 1 }
+        last_7_days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items: { $ref: "#/components/schemas/StudyProgressDay" }
 
 paths:
   /health:
@@ -945,6 +969,31 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Planner preferences saved }
+
+  /me/study-progress:
+    get:
+      summary: Get student study streak and weekly goal progress (student only)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Student study streak and weekly progress
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/StudyProgress" }
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Active student role required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /personal-materials/{id}:
     delete:
