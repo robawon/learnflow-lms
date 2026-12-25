@@ -34,21 +34,37 @@ export class CourseRepository {
     return query;
   }
 
-  // Lists courses owned by the authenticated instructor.
+  // Lists courses owned or co-taught by the authenticated instructor.
   async listByInstructor(
     supabase: SupabaseClient,
     instructorId: string,
     params: { page: number; pageSize: number; q?: string }
   ) {
     const { from, to } = getPaginationRange(params.page, params.pageSize);
+
+    // Check course_instructors assignments so co-instructors see their courses too.
+    const coRes = await supabase
+      .from("course_instructors")
+      .select("course_id")
+      .eq("instructor_id", instructorId);
+
+    const assignedIds = !coRes.error
+      ? (coRes.data ?? []).map((row) => row.course_id).filter(Boolean)
+      : [];
+
     let query = supabase
       .from("courses")
       .select("id, instructor_id, title, description, category, kind, enrollment, status, min_quiz_score, created_at", {
         count: "exact",
       })
-      .eq("instructor_id", instructorId)
       .order("created_at", { ascending: false })
       .range(from, to);
+
+    if (assignedIds.length > 0) {
+      query = query.or(`instructor_id.eq.${instructorId},id.in.(${assignedIds.join(",")})`);
+    } else {
+      query = query.eq("instructor_id", instructorId);
+    }
 
     if (params.q) {
       query = query.ilike("title", `%${params.q}%`);
@@ -234,6 +250,14 @@ export class CourseRepository {
 
   // Lists active or completed students enrolled in a course for the gradebook.
   async listActiveStudents(supabase: SupabaseClient, courseId: string) {
+    const primary = await supabase
+      .from("enrollments")
+      .select("student_id, status, enrolled_at, profiles(id, full_name, email, user_code, study_year, section)")
+      .eq("course_id", courseId)
+      .in("status", ["active", "completed"])
+      .order("enrolled_at", { ascending: true });
+    if (!primary.error) return primary;
+
     return supabase
       .from("enrollments")
       .select("student_id, status, enrolled_at, profiles(id, full_name, email)")

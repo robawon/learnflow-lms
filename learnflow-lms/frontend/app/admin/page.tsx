@@ -12,17 +12,16 @@ import {
   serverApiFetch,
   serverApiFetchPaginated,
 } from "@/lib/api/server";
-import type { PaginationMeta, Profile } from "@/lib/types";
+import type { Department, PaginationMeta, Profile } from "@/lib/types";
 
 const DEFAULT_PAGE_SIZE = 100;
 const EMPTY_META: PaginationMeta = { page: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0, totalPages: 1 };
 
 interface AdminSummaryCounts {
-  users_by_role?: { student?: number; instructor?: number; admin?: number };
+  users_by_role?: { student?: number; instructor?: number; department_head?: number; admin?: number };
 }
 
-// Admin dashboard & user directory: loads up to 100 users per page (configurable up to 500)
-// and cross-checks total count against the live dashboard RPC.
+// Admin dashboard & user directory: loads users, departments, and live platform counts.
 export default async function AdminUsers({
   searchParams,
 }: {
@@ -59,15 +58,16 @@ export default async function AdminUsers({
   let meta: PaginationMeta = EMPTY_META;
   let loadError: string | undefined;
 
-  const [usersAttempt, pendingCount, summaryRes] = await Promise.all([
+  const [usersAttempt, departmentsRes, summaryRes] = await Promise.all([
     serverApiFetchPaginated<Profile>(`/admin/users?${params.toString()}`, { token })
       .then((res) => ({ ok: true as const, res }))
       .catch((err) => ({
         ok: false as const,
         message: err instanceof Error ? err.message : "Could not load users from the server.",
       })),
-    serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
-      pending: 0,
+    serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=200", { token }).catch(() => ({
+      data: [] as Department[],
+      meta: EMPTY_META,
     })),
     serverApiFetch<AdminSummaryCounts>("/dashboard/admin", { token }).catch(() => ({} as AdminSummaryCounts)),
   ]);
@@ -81,23 +81,27 @@ export default async function AdminUsers({
 
   const roles = summaryRes?.users_by_role;
   const dashboardTotalUsers = roles
-    ? Number(roles.student ?? 0) + Number(roles.instructor ?? 0) + Number(roles.admin ?? 0)
+    ? Number(roles.student ?? 0) +
+      Number(roles.instructor ?? 0) +
+      Number(roles.department_head ?? 0) +
+      Number(roles.admin ?? 0)
     : undefined;
 
   return (
     <div className="space-y-6 animate-fade-in-up">
       <PageHeader
         title="Admin Dashboard"
-        subtitle="Manage every user account, approve instructor requests, and monitor platform activity."
+        subtitle="Manage institutional accounts, departments, role assignments, and audit activity."
         action={
           <>
-            <Link href="/admin/applications">
+            <Link href="/admin/departments">
               <GlowButton variant="primary" size="sm">
-                <span>
-                  {pendingCount.pending > 0
-                    ? `Review ${pendingCount.pending} pending`
-                    : "Applications"}
-                </span>
+                Departments
+              </GlowButton>
+            </Link>
+            <Link href="/admin/audit-log">
+              <GlowButton variant="ghost" size="sm">
+                Audit log
               </GlowButton>
             </Link>
             <Link href="/admin/courses">
@@ -111,7 +115,7 @@ export default async function AdminUsers({
 
       <Flash msg={searchParams.msg} error={searchParams.error} />
 
-      <AdminLiveCards pendingApplications={pendingCount.pending} />
+      <AdminLiveCards pendingApplications={0} />
 
       <AdminUsersClient
         initialUsers={users}
@@ -121,6 +125,7 @@ export default async function AdminUsers({
         initialRole={role}
         initialStatus={status}
         currentUserId={me.id}
+        departments={departmentsRes.data}
         dashboardTotalUsers={dashboardTotalUsers}
       />
     </div>

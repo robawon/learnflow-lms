@@ -7,15 +7,25 @@ import { getOrEnsureServerProfile, getServerAccessToken, serverApiFetch } from "
 import type { Profile } from "@/lib/types";
 
 // Builds sidebar navigation links appropriate for the signed-in user's role.
-function navForRole(role: Profile["role"], unread: number, pendingApps: number): NavItem[] {
+function navForRole(role: Profile["role"], unread: number, _pendingApps: number): NavItem[] {
   if (role === "admin") {
     return [
       { href: "/admin", label: "Users", exact: true },
-      { href: "/admin/applications", label: "Instructor applications", badge: pendingApps },
+      { href: "/admin/account-requests", label: "Account requests" },
+      { href: "/admin/departments", label: "Departments" },
       { href: "/admin/courses", label: "Courses" },
+      { href: "/admin/audit-log", label: "Audit log" },
       { href: "/admin/moderation", label: "Moderation" },
       { href: "/notifications", label: "Notifications", badge: unread },
       { href: "/admin/settings", label: "Settings" },
+    ];
+  }
+  if (role === "department_head") {
+    return [
+      { href: "/department-head", label: "Overview", exact: true },
+      { href: "/department-head/account-requests", label: "Account requests" },
+      { href: "/notifications", label: "Notifications", badge: unread },
+      { href: "/profile", label: "Profile" },
     ];
   }
   if (role === "instructor") {

@@ -62,7 +62,7 @@ export default function StudentCourseViewer({
         </div>
         <div className="relative h-3 w-full overflow-hidden rounded-full bg-border">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all duration-700 ease-out"
+            className="h-full rounded-full bg-gradient-to-r from-primary to-focus transition-all duration-700 ease-out"
             style={{ width: `${percent}%` }}
           />
         </div>

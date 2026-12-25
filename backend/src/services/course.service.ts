@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { courseRepository } from "../repositories/course.repository";
 import { fileRepository } from "../repositories/file.repository";
 import { enrollmentRepository } from "../repositories/enrollment.repository";
-import { mapSupabaseError, notFound } from "../utils/errors";
+import { AppError, mapSupabaseError, notFound } from "../utils/errors";
 import { buildPaginationMeta } from "../utils/pagination";
 
 export class CourseService {
@@ -94,6 +94,14 @@ export class CourseService {
   async createCourse(supabase: SupabaseClient, instructorId: string, payload: Record<string, unknown>) {
     const { data, error } = await courseRepository.create(supabase, instructorId, payload);
     if (error || !data) {
+      const msg = (error?.message ?? "").toLowerCase();
+      if (error?.code === "42501" || msg.includes("row-level security")) {
+        throw new AppError(
+          403,
+          "COURSES_RLS_BLOCKED",
+          "Could not create course because your Supabase database RLS policy rejected the insert. Run supabase/14_fix_everything_and_seed_cs_courses.sql once in Supabase SQL Editor and retry."
+        );
+      }
       throw mapSupabaseError(error, "Could not create course");
     }
     return data;
@@ -258,7 +266,14 @@ export class CourseService {
     }
 
     const students = (studentsRes.data ?? []).map((enr) => {
-      const profile = enr.profiles as unknown as { id: string; full_name: string; email: string | null } | null;
+      const profile = enr.profiles as unknown as {
+        id: string;
+        full_name: string;
+        email: string | null;
+        user_code?: string | null;
+        study_year?: string | null;
+        section?: string | null;
+      } | null;
       const byAssignment = submissionMap.get(enr.student_id) ?? new Map();
       const submissionsObj: Record<
         string,
@@ -266,11 +281,13 @@ export class CourseService {
       > = {};
       let earnedPoints = 0;
       let gradedPossiblePoints = 0;
+      let submittedCount = 0;
 
       for (const a of assignments) {
         const sub = byAssignment.get(a.id);
         if (sub) {
           submissionsObj[a.id] = sub;
+          submittedCount += 1;
           if (sub.score !== null) {
             earnedPoints += Number(sub.score);
             gradedPossiblePoints += Number(a.max_score ?? 100);
@@ -282,9 +299,13 @@ export class CourseService {
         student_id: enr.student_id,
         full_name: profile?.full_name ?? "Student",
         email: profile?.email ?? null,
+        user_code: profile?.user_code ?? null,
+        study_year: profile?.study_year ?? null,
+        section: profile?.section ?? null,
         enrollment_status: enr.status,
         completed_lessons: completedCountByStudent.get(enr.student_id) ?? 0,
         total_lessons: lessonIds.length,
+        submitted_count: submittedCount,
         average_percent:
           gradedPossiblePoints > 0 ? Math.round((earnedPoints / gradedPossiblePoints) * 1000) / 10 : null,
         submissions: submissionsObj,

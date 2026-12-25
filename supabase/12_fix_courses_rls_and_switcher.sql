@@ -23,6 +23,23 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
+create or replace function public.owns_course(cid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.courses
+    where id = cid and instructor_id = auth.uid()
+  ) or public.current_role_is('admin');
+$$;
+
+create or replace function public.is_enrolled(cid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.enrollments
+    where course_id = cid and student_id = auth.uid()
+      and status in ('active', 'completed')
+  );
+$$;
+
 alter table public.courses enable row level security;
 
 -- Direct instructor_id = auth.uid() avoids INSERT ... RETURNING visibility issues.

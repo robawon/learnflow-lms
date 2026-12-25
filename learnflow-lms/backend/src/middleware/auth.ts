@@ -33,12 +33,18 @@ export function createUserSupabaseClient(accessToken?: string): SupabaseClient {
 
 // Loads the current user's profile row using the per-request Supabase client.
 async function loadUserProfile(supabase: SupabaseClient, userId: string): Promise<Profile | null> {
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, full_name, email, role, status, requested_role, department, study_year, bio, avatar_url, created_at")
-    .eq("id", userId)
-    .single();
-  return (data as Profile | null) ?? null;
+  const extendedCols =
+    "id, full_name, email, contact_email, user_code, role, status, requested_role, department, department_id, study_year, bio, avatar_url, must_change_password, created_by, created_at";
+  const legacyCols =
+    "id, full_name, email, role, status, requested_role, department, study_year, bio, avatar_url, created_at";
+
+  const first = await supabase.from("profiles").select(extendedCols).eq("id", userId).single();
+  if (!first.error && first.data) {
+    return first.data as Profile;
+  }
+
+  const fallback = await supabase.from("profiles").select(legacyCols).eq("id", userId).single();
+  return (fallback.data as Profile | null) ?? null;
 }
 
 // Middleware that requires a valid Supabase Bearer token and attaches req.supabase, req.user, and req.profile.

@@ -23,13 +23,13 @@ export default function CourseFields({ course }: { course?: Course }) {
             <option value="writing">Writing / project</option>
           </select>
         </label>
-        <label className="block text-sm font-medium">Enrollment
-          <select name="enrollment" defaultValue={course?.enrollment ?? "open"} className="input mt-1">
-            <option value="open">Open</option>
-            <option value="approval">Approval required</option>
-            <option value="restricted">Restricted</option>
-          </select>
-        </label>
+        <div className="block text-sm font-medium">
+          Enrollment
+          <input type="hidden" name="enrollment" value="restricted" />
+          <p className="mt-1 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-xs text-muted">
+            Assigned by your department head or administrator
+          </p>
+        </div>
         <label className="block text-sm font-medium">Minimum quiz score for completion (%)
           <input name="min_quiz_score" type="number" min={0} max={100} defaultValue={course?.min_quiz_score ?? 50} className="input mt-1" />
         </label>

@@ -6,6 +6,7 @@ import type { Profile } from "@/lib/types";
 const AREAS: Record<string, string> = {
   "/student": "student",
   "/instructor": "instructor",
+  "/department-head": "department_head",
   "/admin": "admin",
 };
 
@@ -37,12 +38,12 @@ async function fetchProfileFromBackend(accessToken: string): Promise<Profile | n
   }
 }
 
-// Runs before every page request. It enforces login, account status gating
-// (pending/rejected/suspended), and role-area access control using the Express backend.
+// Runs before every page request. Enforces login, suspension gating,
+// forced first-login password change, and role-area access control via Express.
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
-  // Never block or redirect same-origin API proxy requests or signout.
+  // Never block or redirect same-origin API proxy requests or auth endpoints.
   if (path.startsWith("/api/v1") || path.startsWith("/auth/")) {
     return NextResponse.next();
   }
@@ -65,7 +66,9 @@ export async function middleware(request: NextRequest) {
 
   const area = Object.keys(AREAS).find((p) => path === p || path.startsWith(p + "/"));
   const isStatusPage = STATUS_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+  const isChangePassword = path === "/change-password";
   const isSharedProtected =
+    isChangePassword ||
     path === "/dashboard" ||
     path === "/profile" ||
     path.startsWith("/profile/") ||
@@ -124,10 +127,17 @@ export async function middleware(request: NextRequest) {
     }
 
     if (profile.status === "rejected") {
-      if (path !== "/rejected") {
-        return NextResponse.redirect(new URL("/rejected", request.url));
-      }
-      return response;
+      return NextResponse.redirect(
+        new URL(
+          `/login?error=${encodeURIComponent("Your account is inactive. Contact your administrator.")}`,
+          request.url
+        )
+      );
+    }
+
+    // Force password change before allowing access to any role portal.
+    if (profile.must_change_password && !isChangePassword) {
+      return NextResponse.redirect(new URL("/change-password", request.url));
     }
 
     // Active accounts should not remain on status-gate pages.

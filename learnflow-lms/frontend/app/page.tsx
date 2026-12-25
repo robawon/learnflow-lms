@@ -84,9 +84,9 @@ export default function Home() {
 
               {/* Primary and Secondary CTAs */}
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
-                <Link href="/register">
+                <Link href="/login">
                   <GlowButton variant="primary" size="lg">
-                    <span>Start learning free</span>
+                    <span>Sign in to LearnFlow</span>
                     <span aria-hidden="true">&rarr;</span>
                   </GlowButton>
                 </Link>
@@ -98,7 +98,7 @@ export default function Home() {
                 </Link>
               </div>
 
-              <p className="text-xs text-muted">No credit card required</p>
+              <p className="text-xs text-muted">Accounts are issued by your institution</p>
 
               <div className="border-t border-border/80 pt-5 max-w-md flex flex-wrap items-center gap-2.5 text-sm text-muted">
                 <span className="text-focus tracking-wide" aria-label="4.8 out of 5 stars">
@@ -199,9 +199,9 @@ export default function Home() {
           </div>
 
           <div className="mt-14 text-center">
-            <Link href="/register">
+            <Link href="/login">
               <GlowButton variant="primary" size="lg">
-                <span>Start learning free</span>
+                <span>Sign in to LearnFlow</span>
                 <span aria-hidden="true">&rarr;</span>
               </GlowButton>
             </Link>
@@ -216,7 +216,6 @@ export default function Home() {
             <Link href="/courses" className="hover:text-main transition">Courses</Link>
             <Link href="/verify" className="hover:text-main transition">Certificates</Link>
             <Link href="/login" className="hover:text-main transition">Sign in</Link>
-            <Link href="/register" className="hover:text-main transition">Get started</Link>
           </div>
         </div>
       </footer>

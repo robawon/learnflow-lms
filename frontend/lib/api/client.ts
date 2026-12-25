@@ -121,6 +121,15 @@ export async function apiFetch<T>(
   return (json.data !== undefined ? json.data : json) as T;
 }
 
+// Typed fetch helper that returns the full JSON envelope (for endpoints like { course, data, meta }).
+export async function apiFetchRaw<T>(
+  path: string,
+  options: RequestInit & { token?: string | null } = {}
+): Promise<T> {
+  const json = await rawApiFetch(path, options);
+  return json as T;
+}
+
 // Typed fetch helper for paginated list endpoints returning { data: T[], meta: M }.
 export async function apiFetchPaginated<T, M = PaginationMeta>(
   path: string,

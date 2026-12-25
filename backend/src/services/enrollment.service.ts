@@ -1,39 +1,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { enrollmentRepository } from "../repositories/enrollment.repository";
-import { badRequest, forbidden, mapSupabaseError, notFound } from "../utils/errors";
+import { forbidden, mapSupabaseError } from "../utils/errors";
 import { buildPaginationMeta } from "../utils/pagination";
 
 export class EnrollmentService {
-  // Enrolls the authenticated student in a published course (open -> active, approval -> pending).
-  async enrollStudent(supabase: SupabaseClient, studentId: string, courseId: string) {
-    const { data: course, error: courseErr } = await enrollmentRepository.findCourseForEnrollment(
-      supabase,
-      courseId
+  // Self-enrollment is disabled in Phase 4; enrollments are managed by department heads and admins.
+  async enrollStudent(_supabase: SupabaseClient, _studentId: string, _courseId: string) {
+    throw forbidden(
+      "Self-enrollment is disabled. Courses are assigned by your department head or administrator.",
+      "SELF_ENROLLMENT_DISABLED"
     );
-    if (courseErr || !course) {
-      throw notFound("Course not found");
-    }
-    if (course.status !== "published") {
-      throw badRequest("This course is not open for enrollment");
-    }
-    if (course.enrollment === "restricted") {
-      throw forbidden("Enrollment in this course is restricted. Ask the instructor.", "ENROLLMENT_RESTRICTED");
-    }
-
-    const status = course.enrollment === "open" ? "active" : "pending";
-    const { data, error } = await enrollmentRepository.create(supabase, studentId, courseId, status);
-    if (error || !data) {
-      throw mapSupabaseError(error, "Could not enroll in course");
-    }
-    return data;
   }
 
-  // Withdraws the authenticated student from a course.
-  async withdrawStudent(supabase: SupabaseClient, studentId: string, courseId: string) {
-    const { error } = await enrollmentRepository.withdraw(supabase, studentId, courseId);
-    if (error) {
-      throw mapSupabaseError(error, "Could not withdraw from course");
-    }
+  // Self-withdrawal is disabled in Phase 4; contact your department head or administrator.
+  async withdrawStudent(_supabase: SupabaseClient, _studentId: string, _courseId: string) {
+    throw forbidden(
+      "Self-withdrawal is disabled. Contact your department head or administrator to change your enrollment.",
+      "SELF_ENROLLMENT_DISABLED"
+    );
   }
 
   // Lists the authenticated student's enrollments with pagination.

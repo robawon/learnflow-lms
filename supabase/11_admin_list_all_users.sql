@@ -4,6 +4,32 @@
 --  No service_role required: enforces active admin check via auth.uid().
 -- =====================================================================
 
+-- ---------- HELPERS (safe if 02_security.sql was skipped) ----------
+create or replace function public.is_active_user()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and status = 'active'
+  );
+$$;
+
+create or replace function public.current_role_is(r public.user_role)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role = r and status = 'active'
+  );
+$$;
+
+create or replace function public.teaches_student(sid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.enrollments e
+    join public.courses c on c.id = e.course_id
+    where e.student_id = sid and c.instructor_id = auth.uid()
+  );
+$$;
+
 -- 1. Backfill any auth.users accounts that are missing a public.profiles row.
 --    Always inserts role = 'student' so no account can self-elevate.
 insert into public.profiles (id, full_name, email, role, status)

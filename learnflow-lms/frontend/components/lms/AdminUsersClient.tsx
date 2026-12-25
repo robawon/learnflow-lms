@@ -1,17 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import Flash from "@/components/ui/Flash";
 import GlowButton from "@/components/ui/GlowButton";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { apiFetch, apiFetchPaginated } from "@/lib/api/client";
 import { formatDay } from "@/lib/utils";
-import type { PaginationMeta, Profile } from "@/lib/types";
+import type { Department, PaginationMeta, Profile } from "@/lib/types";
+import { downloadCredentialsPdf, type CredentialSlip } from "./credentialSlips";
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 250, 500];
 
-// Admin user accounts client view: filters, page-size selector, retries, and updates role/status via Express REST API.
+const ROLE_LABELS: Record<Profile["role"], string> = {
+  student: "Student",
+  instructor: "Instructor",
+  department_head: "Department head",
+  admin: "Admin",
+};
+
+// Admin user accounts client view: filters, role & department assignment, status toggle, and user_code display.
 export default function AdminUsersClient({
   initialUsers,
   initialMeta,
@@ -20,6 +27,7 @@ export default function AdminUsersClient({
   initialRole,
   initialStatus,
   currentUserId,
+  departments = [],
   dashboardTotalUsers,
 }: {
   initialUsers: Profile[];
@@ -29,6 +37,7 @@ export default function AdminUsersClient({
   initialRole: string;
   initialStatus: string;
   currentUserId: string;
+  departments?: Department[];
   dashboardTotalUsers?: number;
 }) {
   const [users, setUsers] = useState<Profile[]>(initialUsers);
@@ -40,8 +49,12 @@ export default function AdminUsersClient({
   const [roleDrafts, setRoleDrafts] = useState<Record<string, Profile["role"]>>(() =>
     Object.fromEntries(initialUsers.map((u) => [u.id, u.role]))
   );
+  const [deptDrafts, setDeptDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(initialUsers.map((u) => [u.id, u.department_id ?? ""]))
+  );
   const [loading, setLoading] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [resetSlip, setResetSlip] = useState<CredentialSlip | null>(null);
   const [msg, setMsg] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(initialError);
 
@@ -69,7 +82,7 @@ export default function AdminUsersClient({
     return params.toString();
   }
 
-  // Loads users from GET /api/v1/admin/users and syncs local role drafts.
+  // Loads users from GET /api/v1/admin/users and syncs local role and department drafts.
   async function loadUsers(
     nextPage = 1,
     nextSize = pageSize,
@@ -86,6 +99,7 @@ export default function AdminUsersClient({
       setUsers(res.data);
       setMeta(res.meta);
       setRoleDrafts(Object.fromEntries(res.data.map((u) => [u.id, u.role])));
+      setDeptDrafts(Object.fromEntries(res.data.map((u) => [u.id, u.department_id ?? ""])));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load users.");
     } finally {
@@ -128,9 +142,30 @@ export default function AdminUsersClient({
         body: JSON.stringify({ role: nextRole }),
       });
       setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...updated } : u)));
-      setMsg(`Updated ${user.full_name}'s role to ${nextRole}.`);
+      setMsg(`Updated ${user.full_name}'s role to ${ROLE_LABELS[nextRole]}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update user role.");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  // Assigns a user's department through PATCH /api/v1/admin/users/:id/department.
+  async function handleSaveDepartment(user: Profile) {
+    const nextDeptId = deptDrafts[user.id] || null;
+    setBusyUserId(user.id);
+    setMsg(undefined);
+    setError(undefined);
+    try {
+      const updated = await apiFetch<Profile>(`/admin/users/${user.id}/department`, {
+        method: "PATCH",
+        body: JSON.stringify({ department_id: nextDeptId }),
+      });
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...updated } : u)));
+      const deptName = departments.find((d) => d.id === nextDeptId)?.name ?? "None";
+      setMsg(`Updated ${user.full_name}'s department to ${deptName}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update user department.");
     } finally {
       setBusyUserId(null);
     }
@@ -150,11 +185,41 @@ export default function AdminUsersClient({
       setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...updated } : u)));
       setMsg(
         nextStatus === "suspended"
-          ? `Suspended ${user.full_name}.`
+          ? `Suspended ${user.full_name} and revoked active sessions.`
           : `Reactivated ${user.full_name}.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update account status.");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  // Resets a user's password to a temporary one-time password and revokes sessions.
+  async function handleResetPassword(user: Profile) {
+    setBusyUserId(user.id);
+    setMsg(undefined);
+    setError(undefined);
+    try {
+      const res = await apiFetch<{
+        user_id: string;
+        user_code: string | null;
+        login_email: string | null;
+        full_name: string;
+        temp_password: string;
+      }>(`/admin/users/${user.id}/reset-password`, { method: "POST" });
+      setResetSlip({
+        user_id: res.user_id,
+        user_code: res.user_code ?? "—",
+        login_email: res.login_email ?? user.email ?? "—",
+        full_name: res.full_name,
+        role: user.role,
+        contact_email: user.contact_email ?? null,
+        temp_password: res.temp_password,
+      });
+      setMsg(`Reset password for ${user.full_name}. Copy or download the one-time slip below.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset password.");
     } finally {
       setBusyUserId(null);
     }
@@ -167,13 +232,43 @@ export default function AdminUsersClient({
     <div className="space-y-4">
       <Flash msg={msg} error={error} />
 
+      {resetSlip && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-primary/40 bg-primary-subtle/50 px-5 py-4 text-sm text-main">
+          <div>
+            <p className="font-semibold">
+              One-time password for {resetSlip.full_name} ({resetSlip.user_code}):{" "}
+              <span className="font-mono font-bold text-danger">{resetSlip.temp_password}</span>
+            </p>
+            <p className="text-xs text-muted">
+              Active sessions were revoked and they will be forced to set a new password on sign-in.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => downloadCredentialsPdf([resetSlip], `reset-${resetSlip.user_code}.pdf`)}
+              className="btn-ghost py-1.5 px-3 text-xs"
+            >
+              Download PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => setResetSlip(null)}
+              className="text-xs font-semibold text-muted hover:text-danger px-2"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {missingFromList && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-warning/40 bg-warning-subtle/60 px-5 py-3.5 text-sm text-main">
           <p>
             Showing <strong className="tabular-nums">{meta.total}</strong> of{" "}
-            <strong className="tabular-nums">{dashboardTotalUsers}</strong> registered accounts. Run{" "}
-            <span className="font-mono text-xs font-semibold">supabase/14_fix_everything_and_seed_cs_courses.sql</span>{" "}
-            once in Supabase SQL Editor to backfill any missing profiles and permanently unlock the full admin list.
+            <strong className="tabular-nums">{dashboardTotalUsers}</strong> accounts. Run{" "}
+            <span className="font-mono text-xs font-semibold">supabase/17_departments_profile_fields_and_audit.sql</span>{" "}
+            once in Supabase SQL Editor to refresh the admin directory function.
           </p>
           <button
             type="button"
@@ -268,7 +363,7 @@ export default function AdminUsersClient({
                 name="q"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search name or email..."
+                placeholder="Search name, ID code, or email..."
                 aria-label="Search users"
                 className="w-full rounded-full border border-border bg-bg py-2 pl-10 pr-4 text-sm text-main placeholder-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
@@ -284,6 +379,7 @@ export default function AdminUsersClient({
               <option value="">All roles</option>
               <option value="student">Student</option>
               <option value="instructor">Instructor</option>
+              <option value="department_head">Department head</option>
               <option value="admin">Admin</option>
             </select>
 
@@ -325,11 +421,12 @@ export default function AdminUsersClient({
 
             const isCurrent = u.id === currentUserId;
             const isBusy = busyUserId === u.id;
+            const deptLabel = departments.find((d) => d.id === u.department_id)?.code;
 
             return (
               <div
                 key={u.id}
-                className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 px-5 py-4 transition hover:bg-surface-2/40"
+                className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 px-5 py-4 transition hover:bg-surface-2/40"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-bold text-primary">
@@ -340,28 +437,62 @@ export default function AdminUsersClient({
                       <p className="font-semibold text-sm text-main truncate">
                         {u.full_name || "Unnamed user"}
                       </p>
+                      {u.user_code && (
+                        <span className="font-mono text-[11px] font-semibold text-primary">
+                          {u.user_code}
+                        </span>
+                      )}
                       {isCurrent && (
                         <span className="text-[11px] font-semibold text-primary">You</span>
                       )}
-                      <span className="text-xs text-muted capitalize">&middot; {u.role}</span>
+                      <span className="text-xs text-muted">&middot; {ROLE_LABELS[u.role] ?? u.role}</span>
+                      {deptLabel && (
+                        <span className="text-xs text-muted">&middot; {deptLabel}</span>
+                      )}
                       <StatusBadge status={u.status} size="sm" />
                     </div>
                     <p className="text-xs text-muted truncate mt-0.5 tabular-nums">
-                      {u.email ?? "No email"} &middot; Joined {u.created_at ? formatDay(u.created_at) : "—"}
+                      {u.contact_email ?? u.email ?? "No email"} &middot; Joined{" "}
+                      {u.created_at ? formatDay(u.created_at) : "—"}
                     </p>
-                    {u.requested_role === "instructor" && u.status !== "active" && (
-                      <Link
-                        href="/admin/applications"
-                        className="mt-1 inline-block text-xs font-semibold text-primary hover:underline"
-                      >
-                        Review instructor application &rarr;
-                      </Link>
-                    )}
                   </div>
                 </div>
 
                 {!isCurrent && (
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {departments.length > 0 && (
+                      <>
+                        <select
+                          value={deptDrafts[u.id] ?? ""}
+                          onChange={(e) =>
+                            setDeptDrafts((prev) => ({
+                              ...prev,
+                              [u.id]: e.target.value,
+                            }))
+                          }
+                          disabled={isBusy}
+                          className="rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-medium text-main focus:border-primary focus:outline-none"
+                          aria-label={`Select department for ${u.full_name}`}
+                        >
+                          <option value="">No department</option>
+                          {departments.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({d.code})
+                            </option>
+                          ))}
+                        </select>
+                        <GlowButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => handleSaveDepartment(u)}
+                        >
+                          Save Dept
+                        </GlowButton>
+                      </>
+                    )}
+
                     <select
                       value={roleDrafts[u.id] ?? u.role}
                       onChange={(e) =>
@@ -376,6 +507,7 @@ export default function AdminUsersClient({
                     >
                       <option value="student">Student</option>
                       <option value="instructor">Instructor</option>
+                      <option value="department_head">Department head</option>
                       <option value="admin">Admin</option>
                     </select>
 
@@ -388,6 +520,15 @@ export default function AdminUsersClient({
                     >
                       {isBusy ? "Saving..." : "Save Role"}
                     </GlowButton>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleResetPassword(u)}
+                      className="rounded-full border border-border bg-bg px-3.5 py-1.5 text-xs font-semibold text-main transition hover:border-primary hover:text-primary disabled:opacity-60"
+                    >
+                      Reset pwd
+                    </button>
 
                     <button
                       type="button"

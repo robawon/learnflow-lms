@@ -8,9 +8,9 @@ interface AuthCardProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
-  footerText: string;
-  footerLinkText: string;
-  footerLinkHref: string;
+  footerText?: string;
+  footerLinkText?: string;
+  footerLinkHref?: string;
   notice?: string;
 }
 
@@ -146,14 +146,19 @@ export default function AuthCard({
             {children}
 
             {/* Divider */}
-            <div className="my-6 border-t border-border" />
-
-            <div className="text-center text-sm text-muted">
-              {footerText}{" "}
-              <Link href={footerLinkHref} className="font-semibold text-primary hover:underline">
-                {footerLinkText}
-              </Link>
-            </div>
+            {(footerText || (footerLinkText && footerLinkHref)) && (
+              <>
+                <div className="my-6 border-t border-border" />
+                <div className="text-center text-sm text-muted">
+                  {footerText}{" "}
+                  {footerLinkText && footerLinkHref && (
+                    <Link href={footerLinkHref} className="font-semibold text-primary hover:underline">
+                      {footerLinkText}
+                    </Link>
+                  )}
+                </div>
+              </>
+            )}
 
             {notice && (
               <p className="mt-4 text-center text-xs text-muted/75">

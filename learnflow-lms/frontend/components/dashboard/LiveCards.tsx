@@ -315,10 +315,10 @@ export function AdminLiveCards({ pendingApplications = 0 }: { pendingApplication
         />
 
         <BentoKpiCard
-          label="Pending Instructors"
-          value={pendingApplications}
-          caption={`${data.suspended_accounts} suspended accounts`}
-          href="/admin/applications"
+          label="Suspended Accounts"
+          value={data.suspended_accounts}
+          caption="View & manage users"
+          href="/admin"
         />
       </div>
 
@@ -357,8 +357,8 @@ export function AdminLiveCards({ pendingApplications = 0 }: { pendingApplication
             label="Activity Today"
             value={String(data.submissions_today + data.sessions_today)}
             sublabel={`${data.submissions_today} submissions · ${data.sessions_today} sessions`}
-            actionHref="/admin/applications"
-            actionLabel={pendingApplications > 0 ? `Review ${pendingApplications} pending` : "Open applications"}
+            actionHref="/admin/audit-log"
+            actionLabel="Open audit log"
           />
         </div>
       </div>

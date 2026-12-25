@@ -26,6 +26,26 @@ router.get("/instructor", requireAuth, requireRole("instructor"), async (req: Au
   }
 });
 
+// Department head live dashboard summary via Postgres RPC.
+router.get(
+  "/department-head",
+  requireAuth,
+  requireRole("department_head", "admin"),
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      const departmentId =
+        typeof req.query.departmentId === "string" ? req.query.departmentId : null;
+      const { data, error } = await req.supabase!.rpc("get_department_head_dashboard", {
+        p_department_id: departmentId,
+      });
+      if (error) throw forbidden(error.message);
+      res.json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // Admin live dashboard summary via Postgres RPC.
 router.get("/admin", requireAuth, requireRole("admin"), async (req: AuthenticatedRequest, res: Response, next) => {
   try {

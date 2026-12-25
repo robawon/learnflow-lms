@@ -5,7 +5,6 @@ import PublicNav from "@/components/ui/PublicNav";
 import GlowButton from "@/components/ui/GlowButton";
 import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 import type { CourseDetail, Profile } from "@/lib/types";
-import { enrollInCourse } from "@/modules/lms/actions/enrollment";
 
 // Course Details: banner header, syllabus overview, and enrollment sidebar powered by Express API.
 export default async function CourseDetails({
@@ -154,10 +153,10 @@ export default async function CourseDetails({
             <div className="sticky top-24 rounded-3xl border border-border bg-surface p-7 shadow-lg space-y-6">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Enrollment Option
+                  Enrollment
                 </span>
-                <p className="font-serif text-2xl font-bold text-main mt-1 capitalize">
-                  {course.enrollment === "open" ? "Free & Open Access" : `${course.enrollment} Enrollment`}
+                <p className="font-serif text-2xl font-bold text-main mt-1">
+                  Assigned by Department
                 </p>
               </div>
 
@@ -180,7 +179,7 @@ export default async function CourseDetails({
                 {!token && (
                   <Link href="/login" className="block">
                     <GlowButton variant="primary" size="lg" className="w-full">
-                      Log in to enroll
+                      Sign in to continue
                     </GlowButton>
                   </Link>
                 )}
@@ -193,31 +192,20 @@ export default async function CourseDetails({
                   </Link>
                 )}
 
-                {token && role === "student" && enrollmentStatus === "pending" && (
-                  <div className="rounded-xl border border-warning/30 bg-warning-subtle p-4 text-center">
-                    <p className="text-xs font-bold text-warning uppercase tracking-wider">Status: Pending</p>
-                    <p className="text-sm text-main mt-1">Your enrollment request is awaiting instructor approval.</p>
+                {token && role === "student" && enrollmentStatus !== "active" && (
+                  <div className="rounded-xl border border-border bg-surface-2/60 p-4 text-center space-y-1">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                      Institutional Enrollment
+                    </p>
+                    <p className="text-sm text-main">
+                      Course enrollment is assigned by your department head or administrator.
+                    </p>
                   </div>
-                )}
-
-                {token && role === "student" && !enrollmentStatus && course.enrollment !== "restricted" && (
-                  <form action={enrollInCourse}>
-                    <input type="hidden" name="course_id" value={course.id} />
-                    <GlowButton variant="primary" size="lg" className="w-full">
-                      {course.enrollment === "open" ? "Enroll Now Free" : "Request Enrollment"}
-                    </GlowButton>
-                  </form>
-                )}
-
-                {token && role === "student" && !enrollmentStatus && course.enrollment === "restricted" && (
-                  <p className="text-center text-sm text-muted">
-                    Enrollment in this course is restricted. Contact your institution or instructor.
-                  </p>
                 )}
 
                 {token && role && role !== "student" && (
                   <p className="text-center text-xs text-muted">
-                    Logged in as {role}. Enrollment is for students.
+                    Signed in as {role.replace(/_/g, " ")}. Course access is managed by your department.
                   </p>
                 )}
               </div>

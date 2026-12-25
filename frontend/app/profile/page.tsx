@@ -1,12 +1,58 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import Logo from "@/components/ui/Logo";
-import ProfileSetupState from "@/components/ui/ProfileSetupState";
-import ThemeToggle from "@/components/ui/ThemeToggle";
 import ProfileEditor from "@/components/lms/ProfileEditor";
-import { getOrEnsureServerProfile, getServerAccessToken } from "@/lib/api/server";
+import AppShell, { type NavItem } from "@/components/ui/AppShell";
+import PageHeader from "@/components/ui/PageHeader";
+import ProfileSetupState from "@/components/ui/ProfileSetupState";
+import { getOrEnsureServerProfile, getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import type { Profile } from "@/lib/types";
 
-// Profile page: lets authenticated active users manage their details, avatar, and password.
+// Builds sidebar navigation links appropriate for the signed-in user's role.
+function navForRole(role: Profile["role"], unread: number, _pendingApps: number): NavItem[] {
+  if (role === "admin") {
+    return [
+      { href: "/admin", label: "Users", exact: true },
+      { href: "/admin/account-requests", label: "Account requests" },
+      { href: "/admin/departments", label: "Departments" },
+      { href: "/admin/courses", label: "Courses" },
+      { href: "/admin/audit-log", label: "Audit log" },
+      { href: "/admin/moderation", label: "Moderation" },
+      { href: "/notifications", label: "Notifications", badge: unread },
+      { href: "/admin/settings", label: "Settings" },
+    ];
+  }
+  if (role === "department_head") {
+    return [
+      { href: "/department-head", label: "Overview", exact: true },
+      { href: "/department-head/account-requests", label: "Account requests" },
+      { href: "/notifications", label: "Notifications", badge: unread },
+      { href: "/profile", label: "Profile" },
+    ];
+  }
+  if (role === "instructor") {
+    return [
+      { href: "/instructor", label: "My courses", exact: true },
+      { href: "/instructor/courses/new", label: "New course" },
+      { href: "/notifications", label: "Notifications", badge: unread },
+      { href: "/instructor/settings", label: "Settings" },
+    ];
+  }
+  return [
+    { href: "/student", label: "Dashboard", exact: true },
+    { href: "/student/courses", label: "My courses" },
+    { href: "/student/assignments", label: "Assignments" },
+    { href: "/student/grades", label: "Grades" },
+    { href: "/student/groups", label: "Study groups" },
+    { href: "/student/certificates", label: "Certificates" },
+    { href: "/notifications", label: "Notifications", badge: unread },
+    { href: "/student/planner", label: "Study Planner", exact: true },
+    { href: "/student/planner/new", label: "Plan a session" },
+    { href: "/student/planner/methods", label: "Study methods" },
+    { href: "/courses", label: "Course catalog" },
+    { href: "/student/settings", label: "Settings" },
+  ];
+}
+
+// Profile page wrapped in the shared AppShell so the notched sidebar and top utility bar appear consistently.
 export default async function ProfilePage() {
   const token = await getServerAccessToken();
   if (!token) {
@@ -26,30 +72,38 @@ export default async function ProfilePage() {
   if (profile.status === "rejected") redirect("/rejected");
   if (profile.status === "suspended") redirect("/suspended");
 
+  const [notifRes, pendingRes] = await Promise.all([
+    serverApiFetch<{ unread: number }>("/me/notifications/count", { token }).catch(() => ({ unread: 0 })),
+    profile.role === "admin"
+      ? serverApiFetch<{ pending: number }>("/admin/instructor-applications/count", { token }).catch(() => ({
+          pending: 0,
+        }))
+      : Promise.resolve({ pending: 0 }),
+  ]);
+
+  const roleLabel =
+    profile.role === "admin"
+      ? "Administrator"
+      : profile.role === "instructor"
+      ? "Instructor"
+      : "Student";
+
   return (
-    <div className="min-h-screen bg-bg text-main">
-      <header className="border-b border-border bg-surface/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-8">
-          <Logo />
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard" className="text-xs font-semibold text-primary hover:underline">
-              &larr; Back to portal
-            </Link>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-8 space-y-6">
-        <div>
-          <h1 className="font-serif text-3xl font-bold text-main">Account & Profile</h1>
-          <p className="mt-1 text-sm text-muted">
-            Manage your personal information, profile photo, and security credentials.
-          </p>
-        </div>
-
+    <AppShell
+      roleLabel={roleLabel}
+      userName={profile.full_name}
+      userEmail={profile.email}
+      userRole={profile.role}
+      avatarUrl={profile.avatar_signed_url}
+      links={navForRole(profile.role, notifRes.unread, pendingRes.pending)}
+    >
+      <div className="space-y-6 animate-fade-in-up">
+        <PageHeader
+          title="Account & Profile"
+          subtitle="Manage your personal information, profile photo, and security credentials."
+        />
         <ProfileEditor initialProfile={profile} />
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

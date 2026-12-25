@@ -266,7 +266,14 @@ export class CourseService {
     }
 
     const students = (studentsRes.data ?? []).map((enr) => {
-      const profile = enr.profiles as unknown as { id: string; full_name: string; email: string | null } | null;
+      const profile = enr.profiles as unknown as {
+        id: string;
+        full_name: string;
+        email: string | null;
+        user_code?: string | null;
+        study_year?: string | null;
+        section?: string | null;
+      } | null;
       const byAssignment = submissionMap.get(enr.student_id) ?? new Map();
       const submissionsObj: Record<
         string,
@@ -274,11 +281,13 @@ export class CourseService {
       > = {};
       let earnedPoints = 0;
       let gradedPossiblePoints = 0;
+      let submittedCount = 0;
 
       for (const a of assignments) {
         const sub = byAssignment.get(a.id);
         if (sub) {
           submissionsObj[a.id] = sub;
+          submittedCount += 1;
           if (sub.score !== null) {
             earnedPoints += Number(sub.score);
             gradedPossiblePoints += Number(a.max_score ?? 100);
@@ -290,9 +299,13 @@ export class CourseService {
         student_id: enr.student_id,
         full_name: profile?.full_name ?? "Student",
         email: profile?.email ?? null,
+        user_code: profile?.user_code ?? null,
+        study_year: profile?.study_year ?? null,
+        section: profile?.section ?? null,
         enrollment_status: enr.status,
         completed_lessons: completedCountByStudent.get(enr.student_id) ?? 0,
         total_lessons: lessonIds.length,
+        submitted_count: submittedCount,
         average_percent:
           gradedPossiblePoints > 0 ? Math.round((earnedPoints / gradedPossiblePoints) * 1000) / 10 : null,
         submissions: submissionsObj,

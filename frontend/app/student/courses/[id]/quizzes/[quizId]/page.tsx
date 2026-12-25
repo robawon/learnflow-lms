@@ -30,13 +30,21 @@ export default async function StudentQuizPage({
         &larr; Back to {quiz.courses?.title ?? "course"}
       </Link>
 
-      <div className="border-b border-border/60 pb-4">
+      <div className="border-b border-border/60 pb-4 space-y-1.5">
         <p className="text-xs font-bold uppercase tracking-wider text-primary">
           {quiz.courses?.title ?? "Course Quiz"}
         </p>
-        <h1 className="font-serif text-3xl font-bold text-main mt-1">{quiz.title}</h1>
+        <h1 className="font-serif text-3xl font-bold text-main">{quiz.title}</h1>
         {quiz.due_at && (
-          <p className="text-sm text-muted mt-1">Due {formatDateTime(quiz.due_at)}</p>
+          <p className="text-sm text-muted">Due {formatDateTime(quiz.due_at)}</p>
+        )}
+        {quiz.description && (
+          <p className="text-sm text-muted pt-1">{quiz.description}</p>
+        )}
+        {quiz.instructions && (
+          <div className="mt-2 rounded-xl border border-border bg-surface-2/40 p-3 text-sm text-main whitespace-pre-wrap">
+            {quiz.instructions}
+          </div>
         )}
       </div>
 

@@ -4,23 +4,41 @@ import { writeRateLimiter } from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import { idParamSchema, paginationQuerySchema } from "../schemas/common";
 import {
+  accommodationStudentParamSchema,
   createQuizQuestionSchema,
   createQuizSchema,
   listQuizzesQuerySchema,
+  logIntegrityEventSchema,
+  manualGradeAttemptSchema,
+  saveQuizAnswerSchema,
   submitQuizAttemptSchema,
+  updateQuizQuestionSchema,
   updateQuizSchema,
+  upsertAccommodationSchema,
 } from "../schemas/quiz.schema";
 import {
   addQuizQuestion,
   createCourseQuiz,
   deleteQuiz,
+  deleteQuizAccommodation,
   deleteQuizQuestion,
+  exportQuizCsv,
+  getQuizAnalysis,
+  getQuizAttempt,
   getQuizDetail,
+  getQuizMonitor,
   listCourseQuizzes,
+  listQuizAccommodations,
   listQuizAttempts,
+  logQuizIntegrityEvent,
+  manualGradeQuizAttempt,
+  regradeQuiz,
+  saveQuizAnswer,
   startQuizAttempt,
   submitQuizAttempt,
   updateQuiz,
+  updateQuizQuestion,
+  upsertQuizAccommodation,
 } from "../controllers/quiz.controller";
 
 const router = Router();
@@ -61,7 +79,7 @@ router.delete(
   deleteQuiz
 );
 
-// Quiz questions management
+// Quiz questions management (instructor/admin)
 router.post(
   "/quizzes/:id/questions",
   requireAuth,
@@ -69,6 +87,14 @@ router.post(
   writeRateLimiter,
   validate({ params: idParamSchema, body: createQuizQuestionSchema }),
   addQuizQuestion
+);
+router.patch(
+  "/quiz-questions/:id",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: updateQuizQuestionSchema }),
+  updateQuizQuestion
 );
 router.delete(
   "/quiz-questions/:id",
@@ -79,14 +105,70 @@ router.delete(
   deleteQuizQuestion
 );
 
-// Quiz attempts & auto-grading
+// Staff & department head read-only reporting (attempts, monitor, analysis, CSV)
 router.get(
   "/quizzes/:id/attempts",
   requireAuth,
-  requireRole("instructor", "admin"),
+  requireRole("instructor", "department_head", "admin"),
   validate({ params: idParamSchema, query: paginationQuerySchema }),
   listQuizAttempts
 );
+router.get(
+  "/quizzes/:id/monitor",
+  requireAuth,
+  requireRole("instructor", "department_head", "admin"),
+  validate({ params: idParamSchema }),
+  getQuizMonitor
+);
+router.get(
+  "/quizzes/:id/analysis",
+  requireAuth,
+  requireRole("instructor", "department_head", "admin"),
+  validate({ params: idParamSchema }),
+  getQuizAnalysis
+);
+router.get(
+  "/quizzes/:id/export-csv",
+  requireAuth,
+  requireRole("instructor", "department_head", "admin"),
+  validate({ params: idParamSchema }),
+  exportQuizCsv
+);
+
+// Regrade & accommodations
+router.post(
+  "/quizzes/:id/regrade",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema }),
+  regradeQuiz
+);
+router.get(
+  "/quizzes/:id/accommodations",
+  requireAuth,
+  requireRole("instructor", "department_head", "admin"),
+  validate({ params: idParamSchema }),
+  listQuizAccommodations
+);
+router.put(
+  "/quizzes/:id/accommodations",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: upsertAccommodationSchema }),
+  upsertQuizAccommodation
+);
+router.delete(
+  "/quizzes/:id/accommodations/:studentId",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: accommodationStudentParamSchema }),
+  deleteQuizAccommodation
+);
+
+// Student attempt lifecycle (start/resume, fetch safe payload, autosave, integrity event, submit)
 router.post(
   "/quizzes/:id/attempts",
   requireAuth,
@@ -95,6 +177,29 @@ router.post(
   validate({ params: idParamSchema }),
   startQuizAttempt
 );
+router.get(
+  "/quiz-attempts/:id",
+  requireAuth,
+  requireRole("student"),
+  validate({ params: idParamSchema }),
+  getQuizAttempt
+);
+router.post(
+  "/quiz-attempts/:id/save",
+  requireAuth,
+  requireRole("student"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: saveQuizAnswerSchema }),
+  saveQuizAnswer
+);
+router.post(
+  "/quiz-attempts/:id/events",
+  requireAuth,
+  requireRole("student"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: logIntegrityEventSchema }),
+  logQuizIntegrityEvent
+);
 router.post(
   "/quiz-attempts/:id/submit",
   requireAuth,
@@ -102,6 +207,16 @@ router.post(
   writeRateLimiter,
   validate({ params: idParamSchema, body: submitQuizAttemptSchema }),
   submitQuizAttempt
+);
+
+// Manual grading / override (instructor/admin)
+router.patch(
+  "/quiz-attempts/:id/grade",
+  requireAuth,
+  requireRole("instructor", "admin"),
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: manualGradeAttemptSchema }),
+  manualGradeQuizAttempt
 );
 
 export default router;

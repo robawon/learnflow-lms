@@ -86,6 +86,36 @@ export async function finishSession(formData: FormData) {
   backToSession(sessionId, "msg", "Session saved. Well done!");
 }
 
+// Server action: updates a study session's title, start time, or duration (marks student_edited = true).
+export async function updateStudySession(formData: FormData) {
+  const token = await getServerAccessToken();
+  if (!token) redirect("/login");
+
+  const sessionId = String(formData.get("session_id"));
+  const title = formText(formData, "title");
+  const startRaw = formText(formData, "planned_start");
+  const minutesRaw = formText(formData, "planned_minutes");
+
+  const body: Record<string, unknown> = {};
+  if (title) body.title = title;
+  if (startRaw) body.planned_start = new Date(startRaw).toISOString();
+  if (minutesRaw) body.planned_minutes = Number(minutesRaw);
+
+  let errorMsg: string | null = null;
+  try {
+    await serverApiFetch(`/study-sessions/${sessionId}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : "Could not update study session";
+  }
+
+  if (errorMsg) backToSession(sessionId, "error", errorMsg);
+  backToSession(sessionId, "msg", "Session updated and protected from automatic overwrite.");
+}
+
 // Server action: marks a planned session as missed via Express POST /study-sessions/:id/missed.
 export async function markMissed(formData: FormData) {
   const token = await getServerAccessToken();

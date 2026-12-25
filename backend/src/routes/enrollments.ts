@@ -58,18 +58,18 @@ router.delete(
   unmarkLessonComplete
 );
 
-// Instructor enrollment management routes (require active instructor or admin)
+// Instructor / Department Head / Admin enrollment management routes
 router.get(
   "/courses/:id/enrollments",
   requireAuth,
-  requireRole("instructor", "admin"),
+  requireRole("instructor", "department_head", "admin"),
   validate({ params: idParamSchema, query: listEnrollmentsQuerySchema }),
   listCourseEnrollments
 );
 router.patch(
   "/enrollments/:id",
   requireAuth,
-  requireRole("instructor", "admin"),
+  requireRole("instructor", "department_head", "admin"),
   writeRateLimiter,
   validate({ params: idParamSchema, body: updateEnrollmentStatusSchema }),
   updateEnrollmentStatus
@@ -77,7 +77,7 @@ router.patch(
 router.delete(
   "/enrollments/:id",
   requireAuth,
-  requireRole("instructor", "admin"),
+  requireRole("department_head", "admin"),
   writeRateLimiter,
   validate({ params: idParamSchema }),
   removeEnrollment

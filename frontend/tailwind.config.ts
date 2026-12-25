@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 // Tailwind configuration for LearnFlow LMS.
-// Uses semantic tokens driven by space-separated RGB CSS variables to support Tailwind 3 opacity modifiers (/20, /40).
+// Uses semantic tokens driven by space-separated RGB CSS variables to support opacity modifiers (/20, /40).
 const config: Config = {
   darkMode: "class",
   content: [
@@ -31,13 +31,20 @@ const config: Config = {
           DEFAULT: "rgb(var(--color-accent) / <alpha-value>)",
           hover: "rgb(var(--color-accent-hover) / <alpha-value>)",
           subtle: "rgb(var(--color-accent-subtle) / <alpha-value>)",
+          fg: "rgb(var(--color-accent-fg) / <alpha-value>)",
+        },
+        focus: "rgb(var(--color-focus) / <alpha-value>)",
+        cta: {
+          DEFAULT: "rgb(var(--color-cta-bg) / <alpha-value>)",
+          hover: "rgb(var(--color-cta-hover) / <alpha-value>)",
+          fg: "rgb(var(--color-cta-fg) / <alpha-value>)",
         },
 
         // Borders & Dividers
         border: "rgb(var(--color-border) / <alpha-value>)",
         "border-subtle": "rgb(var(--color-border-subtle) / <alpha-value>)",
 
-        // Traffic light status & urgency indicators
+        // Semantic status indicators
         success: {
           DEFAULT: "rgb(var(--color-success) / <alpha-value>)",
           subtle: "rgb(var(--color-success-subtle) / <alpha-value>)",
@@ -56,11 +63,11 @@ const config: Config = {
         serif: ["Fraunces", "Playfair Display", "Georgia", "Cambria", "serif"],
       },
       boxShadow: {
-        glow: "0 0 20px -3px rgba(10, 102, 194, 0.35)",
-        "glow-accent": "0 0 25px -4px rgba(122, 82, 51, 0.35)",
+        glow: "0 10px 28px -8px rgb(var(--color-primary) / 0.42)",
+        "glow-accent": "0 10px 26px -8px rgb(var(--color-accent) / 0.35)",
         "glow-traffic": "0 0 25px -4px rgba(245, 158, 11, 0.45)",
-        card: "0 4px 20px -2px rgba(23, 18, 14, 0.05)",
-        "card-hover": "0 12px 30px -4px rgba(23, 18, 14, 0.12)",
+        card: "0 8px 28px -6px rgba(10, 22, 54, 0.08)",
+        "card-hover": "0 14px 36px -6px rgba(10, 22, 54, 0.16)",
       },
       animation: {
         "float-slow": "float 6s ease-in-out infinite",

@@ -4,44 +4,28 @@ import { redirect } from "next/navigation";
 import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
 import { withFlash } from "@/lib/utils";
 
-// Server action: enrolls the authenticated student in a published course via Express POST /courses/:id/enroll.
+// Self-enrollment is disabled; enrollments are assigned by department heads and admins.
 export async function enrollInCourse(formData: FormData) {
-  const token = await getServerAccessToken();
-  if (!token) redirect("/login");
-
   const courseId = String(formData.get("course_id"));
-  const page = `/courses/${courseId}`;
-
-  let enrollmentStatus: string | null = null;
-  let errorMsg: string | null = null;
-
-  try {
-    const res = await serverApiFetch<{ id: string; status: string }>(`/courses/${courseId}/enroll`, {
-      method: "POST",
-      token,
-    });
-    enrollmentStatus = res.status;
-  } catch (err) {
-    errorMsg = err instanceof Error ? err.message : "Could not enroll in course";
-  }
-
-  if (errorMsg) redirect(withFlash(page, "error", errorMsg));
-  if (enrollmentStatus === "active") redirect(`/student/courses/${courseId}`);
-  redirect(withFlash(page, "msg", "Request sent. The instructor will approve it."));
+  redirect(
+    withFlash(
+      `/courses/${courseId}`,
+      "error",
+      "Enrollment is managed by your department head or administrator."
+    )
+  );
 }
 
-// Server action: withdraws the authenticated student from a course via Express DELETE /courses/:id/enroll.
+// Self-withdrawal is disabled; enrollments are managed by department heads and admins.
 export async function withdrawFromCourse(formData: FormData) {
-  const token = await getServerAccessToken();
-  if (!token) redirect("/login");
-
   const courseId = String(formData.get("course_id"));
-  await serverApiFetch(`/courses/${courseId}/enroll`, {
-    method: "DELETE",
-    token,
-  });
-
-  redirect("/student/courses");
+  redirect(
+    withFlash(
+      `/student/courses/${courseId}`,
+      "error",
+      "Contact your department head or administrator to change your enrollment."
+    )
+  );
 }
 
 // Server action: marks or unmarks a lesson complete via Express /lessons/:id/complete.

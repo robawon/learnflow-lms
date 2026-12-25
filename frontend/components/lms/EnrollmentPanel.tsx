@@ -1,58 +1,77 @@
-import { approveEnrollment, removeEnrollment } from "@/modules/lms/actions/courses";
+import Link from "next/link";
+import StatusBadge from "@/components/ui/StatusBadge";
 
-// One enrollment row with the student's name, as loaded by the course editor page.
+// One enrollment row with the student's profile details.
 export interface EnrollmentRow {
   id: string;
   status: string;
-  profiles: { full_name: string } | null;
+  profiles: {
+    full_name: string;
+    email?: string | null;
+    user_code?: string | null;
+    study_year?: string | null;
+    section?: string | null;
+  } | null;
 }
 
-// Shows a course's enrolled students and pending requests to the instructor,
-// with buttons to approve a request or remove a student.
+// Shows an instructor the course's assigned student roster with a link to detailed progress/gradebook.
+// Roster additions and removals are managed by the department head or administrator.
 export default function EnrollmentPanel({ courseId, rows }: { courseId: string; rows: EnrollmentRow[] }) {
-  const pending = rows.filter((r) => r.status === "pending");
   const active = rows.filter((r) => r.status !== "pending");
+  const pending = rows.filter((r) => r.status === "pending");
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Students</h2>
-
-      {pending.length > 0 && (
-        <div className="card space-y-2">
-          <h3 className="font-medium">Enrollment requests ({pending.length})</h3>
-          {pending.map((r) => (
-            <div key={r.id} className="flex items-center justify-between text-sm">
-              <span>{r.profiles?.full_name ?? "Unknown student"}</span>
-              <div className="flex gap-2">
-                <form action={approveEnrollment}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="course_id" value={courseId} />
-                  <button className="btn">Approve</button>
-                </form>
-                <form action={removeEnrollment}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="course_id" value={courseId} />
-                  <button className="btn-ghost">Reject</button>
-                </form>
-              </div>
-            </div>
-          ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-main">Assigned Students ({active.length})</h2>
+          <p className="text-xs text-muted">
+            Student assignments are managed by your department head or administrator.
+          </p>
         </div>
-      )}
+        <Link href={`/instructor/courses/${courseId}/gradebook`} className="btn-ghost text-xs">
+          View Progress &amp; Gradebook &rarr;
+        </Link>
+      </div>
 
-      <div className="card space-y-2">
-        <h3 className="font-medium">Enrolled ({active.length})</h3>
-        {active.map((r) => (
-          <div key={r.id} className="flex items-center justify-between text-sm">
-            <span>{r.profiles?.full_name ?? "Unknown student"}</span>
-            <form action={removeEnrollment}>
-              <input type="hidden" name="id" value={r.id} />
-              <input type="hidden" name="course_id" value={courseId} />
-              <button className="btn-danger">Remove</button>
-            </form>
-          </div>
-        ))}
-        {active.length === 0 && <p className="text-sm text-slate-500">No students enrolled yet.</p>}
+      <div className="card overflow-x-auto p-0">
+        {active.length === 0 && pending.length === 0 ? (
+          <p className="p-5 text-sm text-muted">
+            No students are assigned to this course yet. Ask your department head to assign students.
+          </p>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border bg-surface-2/70 text-xs uppercase tracking-wider text-muted">
+                <th className="px-4 py-3">Student</th>
+                <th className="px-4 py-3">ID Code</th>
+                <th className="px-4 py-3">Year / Section</th>
+                <th className="px-4 py-3 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {[...active, ...pending].map((r) => (
+                <tr key={r.id} className="hover:bg-surface-2/40">
+                  <td className="px-4 py-3">
+                    <p className="font-medium text-main">{r.profiles?.full_name ?? "Student"}</p>
+                    {r.profiles?.email && (
+                      <p className="text-xs text-muted">{r.profiles.email}</p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-muted">
+                    {r.profiles?.user_code ?? "—"}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-muted">
+                    {[r.profiles?.study_year, r.profiles?.section].filter(Boolean).join(" · ") || "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <StatusBadge status={r.status} size="sm" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </section>
   );

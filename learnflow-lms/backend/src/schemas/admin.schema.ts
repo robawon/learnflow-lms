@@ -1,36 +1,52 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./common";
 
-// Admin review decision schema; requires a non-empty note when decision is "rejected".
-export const reviewApplicationSchema = z
-  .object({
-    decision: z.enum(["approved", "rejected"]),
-    note: z.string().trim().max(1000).optional().nullable(),
-  })
-  .refine(
-    (data) => data.decision !== "rejected" || (data.note && data.note.trim().length >= 3),
-    {
-      message: "A rejection reason (at least 3 characters) is required when rejecting an application",
-      path: ["note"],
-    }
-  );
-
-// Query parameters for listing instructor applications.
-export const listApplicationsQuerySchema = paginationQuerySchema.extend({
-  status: z.enum(["pending", "approved", "rejected", "all"]).default("all"),
-});
-
 // Query parameters for listing users in admin user management.
 export const listUsersQuerySchema = paginationQuerySchema.extend({
   pageSize: z.coerce.number().int().min(1).max(500).default(100),
-  role: z.enum(["student", "instructor", "admin", "all"]).default("all"),
+  role: z.enum(["student", "instructor", "department_head", "admin", "all"]).default("all"),
   status: z.enum(["active", "suspended", "pending", "rejected", "all"]).default("all"),
 });
 
 export const adminRoleSchema = z.object({
-  role: z.enum(["student", "instructor", "admin"]),
+  role: z.enum(["student", "instructor", "department_head", "admin"]),
 });
 
 export const adminStatusSchema = z.object({
   status: z.enum(["active", "suspended"]),
+});
+
+export const adminDepartmentAssignSchema = z.object({
+  department_id: z.string().uuid().nullable(),
+});
+
+export const createDepartmentSchema = z.object({
+  name: z.string().trim().min(2, "Department name must be at least 2 characters").max(120),
+  code: z
+    .string()
+    .trim()
+    .min(2, "Department code must be 2–16 characters")
+    .max(16)
+    .regex(/^[A-Za-z0-9_-]+$/, "Code may only contain letters, numbers, hyphens, and underscores"),
+});
+
+export const updateDepartmentSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    code: z
+      .string()
+      .trim()
+      .min(2)
+      .max(16)
+      .regex(/^[A-Za-z0-9_-]+$/, "Code may only contain letters, numbers, hyphens, and underscores")
+      .optional(),
+  })
+  .refine((data) => data.name !== undefined || data.code !== undefined, {
+    message: "Provide at least a name or code to update",
+  });
+
+export const listAuditLogQuerySchema = paginationQuerySchema.extend({
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+  entityType: z.string().trim().max(64).optional(),
+  action: z.string().trim().max(64).optional(),
 });

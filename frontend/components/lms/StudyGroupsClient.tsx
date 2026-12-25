@@ -78,6 +78,7 @@ export default function StudyGroupsClient({
         setGoal("");
         setCourseId("");
         setMsg("Study group created.");
+        setBusy(false);
         return;
       }
       setMsg("Study group created. Opening workspace...");
@@ -197,7 +198,7 @@ export default function StudyGroupsClient({
       </div>
 
       {/* Create a study group */}
-      <form onSubmit={handleCreate} className="card max-w-2xl space-y-3">
+      <form onSubmit={handleCreate} className="card w-full space-y-3">
         <h2 className="font-semibold text-main">Start a new study group</h2>
         <input
           value={name}
