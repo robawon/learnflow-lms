@@ -135,3 +135,25 @@ export const createAvailabilitySchema = z
     message: "End time must be after start time",
   });
 
+// Request body for generating or regenerating an automatic study plan.
+export const generateStudyPlanSchema = z.object({
+  horizon_days: z.coerce.number().int().min(3).max(60).default(14),
+  daily_cap_min: z.coerce.number().int().min(30).max(720).optional(),
+  block_minutes: z.coerce.number().int().min(25).max(120).default(45),
+  trigger_reason: z.enum(["manual", "regenerate", "enrollment_change", "deadline_change"]).optional(),
+});
+
+// Request body for editing a study session (marks student_edited = true).
+export const updateSessionSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  planned_start: z.string().trim().min(1).optional(),
+  planned_minutes: z.coerce.number().int().min(5).max(600).optional(),
+  notes: z.string().trim().max(10000).optional().nullable(),
+});
+
+// Query schema for department adherence endpoint.
+export const departmentAdherenceQuerySchema = z.object({
+  departmentId: z.string().uuid().optional(),
+});
+
+

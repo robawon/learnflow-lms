@@ -13,6 +13,10 @@ import quizzesRoutes from "./quizzes";
 import discussionsRoutes from "./discussions";
 import studyGroupsRoutes from "./studyGroups";
 import certificatesRoutes from "./certificates";
+import accountSwitcherRoutes from "./accountSwitcher";
+import departmentsRoutes from "./departments";
+import authRoutes from "./auth";
+import accountRequestRoutes from "./accountRequests";
 
 const router = Router();
 
@@ -22,7 +26,11 @@ router.get("/health", (_req, res) => {
 });
 
 // Mount module routes under /api/v1.
+router.use("/auth", authRoutes);
 router.use("/me", meRoutes);
+router.use("/account-switcher", accountSwitcherRoutes);
+router.use("/departments", departmentsRoutes);
+router.use("/", accountRequestRoutes);
 router.use("/courses", coursesRoutes);
 router.use("/", enrollmentsRoutes);
 router.use("/", assignmentsRoutes);

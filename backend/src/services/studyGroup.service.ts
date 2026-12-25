@@ -18,10 +18,11 @@ export class StudyGroupService {
 
     let items = (data ?? []).map((g: Record<string, unknown>) => {
       const members = (g.study_group_members as Array<{ student_id: string }> | undefined) ?? [];
-      const isMember = members.some((m) => m.student_id === viewerId);
+      const isOwner = g.owner_id === viewerId;
+      const isMember = isOwner || members.some((m) => m.student_id === viewerId);
       return {
         ...g,
-        member_count: members.length,
+        member_count: members.length || (isOwner ? 1 : 0),
         is_member: isMember,
       };
     });
@@ -36,11 +37,13 @@ export class StudyGroupService {
     };
   }
 
-  // Returns one study group with its members and discussion posts.
+  // Returns one study group with its members and discussion posts (owner is always treated as a member).
   async getDetail(supabase: SupabaseClient, groupId: string, viewerId: string) {
     const [groupRes, postsRes] = await Promise.all([
       studyGroupRepository.findById(supabase, groupId),
-      discussionRepository.listByGroup(supabase, groupId, { page: 1, pageSize: 50 }),
+      discussionRepository
+        .listByGroup(supabase, groupId, { page: 1, pageSize: 50 })
+        .catch(() => ({ data: [] as unknown[], error: null })),
     ]);
 
     if (groupRes.error || !groupRes.data) {
@@ -49,11 +52,12 @@ export class StudyGroupService {
 
     const group = groupRes.data as Record<string, unknown>;
     const members = (group.study_group_members as Array<{ student_id: string }> | undefined) ?? [];
-    const isMember = members.some((m) => m.student_id === viewerId);
+    const isOwner = group.owner_id === viewerId;
+    const isMember = isOwner || members.some((m) => m.student_id === viewerId);
 
     return {
       ...group,
-      member_count: members.length,
+      member_count: members.length || (isOwner ? 1 : 0),
       is_member: isMember,
       posts: postsRes.data ?? [],
     };

@@ -1,12 +1,12 @@
 // Shared TypeScript types matching docs/openapi.yaml.
 
-// The three user roles in the system.
-export type Role = "student" | "instructor" | "admin";
+// The four user roles in the system.
+export type Role = "student" | "instructor" | "department_head" | "admin";
 
 // Possible account statuses.
 export type AccountStatus = "active" | "suspended" | "pending" | "rejected";
 
-// Role choice captured at registration (never grants privileges directly).
+// Legacy role choice (deprecated; retained for historical profile rows).
 export type RequestedRole = "student" | "instructor";
 
 // The kind of course; the study method suggester uses this to choose methods.
@@ -28,7 +28,33 @@ export interface PaginatedResponse<T, M = PaginationMeta> {
   meta: M;
 }
 
-// One row of the instructor_applications table.
+// One row of the departments table.
+export interface Department {
+  id: string;
+  name: string;
+  code: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// One row of the audit_log table.
+export interface AuditLogEntry {
+  id: string;
+  actor_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  actor?: {
+    id: string;
+    full_name: string;
+    email: string | null;
+    user_code?: string | null;
+  } | null;
+}
+
+// One row of the instructor_applications table (deprecated; retained for history).
 export interface InstructorApplication {
   id: string;
   user_id: string;
@@ -65,14 +91,19 @@ export interface Profile {
   id: string;
   full_name: string;
   email: string | null;
+  contact_email?: string | null;
+  user_code?: string | null;
   role: Role;
   status: AccountStatus;
-  requested_role: RequestedRole;
+  requested_role?: RequestedRole;
   department: string | null;
+  department_id?: string | null;
   study_year: string | null;
   bio: string | null;
   avatar_url: string | null;
   avatar_signed_url?: string | null;
+  must_change_password?: boolean;
+  created_by?: string | null;
   latest_application?: InstructorApplication | null;
   created_at: string;
 }
@@ -212,9 +243,13 @@ export interface CourseGradebook {
     student_id: string;
     full_name: string;
     email: string | null;
+    user_code?: string | null;
+    study_year?: string | null;
+    section?: string | null;
     enrollment_status: string;
     completed_lessons: number;
     total_lessons: number;
+    submitted_count?: number;
     average_percent: number | null;
     submissions: Record<
       string,
@@ -276,30 +311,52 @@ export interface AppNotification {
   created_at: string;
 }
 
+export type QuizQuestionType =
+  | "single_choice"
+  | "multi_select"
+  | "true_false"
+  | "short_answer"
+  | "numeric"
+  | "essay"
+  | "matching";
+
+export type QuizShowResultsMode = "immediately" | "after_due" | "manual";
+
+export type QuizGradingStatus = "in_progress" | "submitted" | "needs_grading" | "graded";
+
 // One row of the quizzes table.
 export interface Quiz {
   id: string;
   course_id: string;
   lesson_id: string | null;
   title: string;
+  description?: string | null;
+  instructions?: string | null;
   opens_at: string | null;
   due_at: string | null;
   duration_min: number | null;
   pass_score: number | null;
   max_attempts: number | null;
   shuffle: boolean | null;
+  shuffle_options?: boolean | null;
+  pool_size?: number | null;
+  show_results_mode?: QuizShowResultsMode;
+  require_fullscreen?: boolean;
+  track_integrity?: boolean;
+  results_released_at?: string | null;
 }
 
 // Course quiz summary item returned by GET /courses/:id/quizzes.
 export interface CourseQuizItem extends Quiz {
   question_count: number;
+  bank_count?: number;
   attempts_used: number;
   best_score: number | null;
   passed: boolean;
   in_progress_attempt_id: string | null;
 }
 
-// One option belonging to a quiz question (is_correct omitted for students).
+// One option belonging to a quiz question (is_correct omitted for students while active).
 export interface QuizOption {
   id: string;
   question_id: string;
@@ -307,13 +364,60 @@ export interface QuizOption {
   is_correct?: boolean;
 }
 
-// One quiz question with its answer options.
+export interface QuizMatchingPair {
+  left: string;
+  right: string;
+}
+
+export interface QuizAnswerKey {
+  value?: boolean | number;
+  tolerance?: number;
+  unit?: string | null;
+  accepted?: string[];
+  case_sensitive?: boolean;
+  match_mode?: "exact" | "contains";
+  rubric?: string | null;
+  max_words?: number | null;
+  pairs?: QuizMatchingPair[];
+}
+
+export interface QuizAnswerRecord {
+  question_id: string;
+  option_id: string | null;
+  response_json?: Record<string, unknown>;
+  is_correct?: boolean | null;
+  earned_points?: number | null;
+  max_points?: number | null;
+  feedback?: string | null;
+  needs_manual_grade?: boolean;
+  graded_by?: string | null;
+  graded_at?: string | null;
+}
+
+// One quiz question (answer_key & explanation omitted for students while active).
 export interface QuizQuestion {
   id: string;
   quiz_id: string;
   prompt: string;
   position: number;
+  question_type?: QuizQuestionType;
+  points?: number;
+  explanation?: string | null;
+  topic?: string | null;
+  difficulty?: "easy" | "medium" | "hard";
+  answer_key?: QuizAnswerKey;
   options: QuizOption[];
+  matching_left?: string[];
+  matching_right?: string[];
+  max_words?: number | null;
+  unit?: string | null;
+  answer_result?: {
+    is_correct: boolean | null;
+    earned_points: number | null;
+    max_points: number | null;
+    feedback: string | null;
+    needs_manual_grade: boolean;
+  } | null;
 }
 
 // One row of the quiz_attempts table.
@@ -325,23 +429,132 @@ export interface QuizAttempt {
   passed: boolean | null;
   started_at: string;
   finished_at: string | null;
-  quiz_answers?: Array<{ question_id: string; option_id: string | null }>;
+  expires_at?: string | null;
+  grading_status?: QuizGradingStatus;
+  auto_score?: number | null;
+  manual_score?: number | null;
+  earned_points?: number | null;
+  total_points?: number | null;
+  integrity_count?: number;
+  submitted_reason?: string | null;
+  extra_minutes_applied?: number;
+  question_order?: string[];
+  option_order?: Record<string, string[]>;
+  quiz_answers?: QuizAnswerRecord[];
   profiles?: {
     id: string;
     full_name: string;
     email: string | null;
+    user_code?: string | null;
+    study_year?: string | null;
+    section?: string | null;
   } | null;
+}
+
+// Safe student attempt payload returned by start/get/submit endpoints.
+export interface StudentAttemptPayload {
+  attempt: QuizAttempt;
+  reveal_key: boolean;
+  questions: QuizQuestion[];
+  saved_answers: Array<{
+    question_id: string;
+    option_id: string | null;
+    response_json?: Record<string, unknown>;
+  }>;
+  server_now: string;
 }
 
 // Detailed quiz payload returned by GET /quizzes/:id.
 export interface QuizDetail extends Quiz {
+  question_count?: number;
+  total_points?: number;
+  accommodation?: {
+    extra_minutes: number;
+    extra_attempts: number;
+    extended_due_at: string | null;
+  } | null;
   courses?: {
     id: string;
     title: string;
     instructor_id: string;
+    department_id?: string | null;
   } | null;
   questions: QuizQuestion[];
   my_attempts: QuizAttempt[];
+}
+
+export interface QuizAccommodationItem {
+  quiz_id: string;
+  student_id: string;
+  extra_minutes: number;
+  extra_attempts: number;
+  extended_due_at: string | null;
+  note: string | null;
+  profiles?: {
+    id: string;
+    full_name: string;
+    email: string | null;
+    user_code?: string | null;
+  } | null;
+}
+
+export interface QuizMonitorSnapshot {
+  summary: {
+    total: number;
+    in_progress: number;
+    needs_grading: number;
+    flagged: number;
+  };
+  attempts: Array<{
+    id: string;
+    student_id: string;
+    profiles?: {
+      id: string;
+      full_name: string;
+      email: string | null;
+      user_code?: string | null;
+    } | null;
+    grading_status: QuizGradingStatus;
+    started_at: string;
+    finished_at: string | null;
+    expires_at: string | null;
+    score: number | null;
+    passed: boolean | null;
+    answered_count: number;
+    integrity_count: number;
+    submitted_reason: string | null;
+    recent_events: Array<{
+      id: string;
+      event_type: string;
+      created_at: string;
+    }>;
+  }>;
+  server_now: string;
+}
+
+export interface QuizItemAnalysis {
+  quiz_id: string;
+  finished_attempts: number;
+  average_score: number;
+  pass_rate: number;
+  items: Array<{
+    question_id: string;
+    prompt: string;
+    question_type: QuizQuestionType;
+    topic: string | null;
+    difficulty: string;
+    max_points: number;
+    responses: number;
+    correct_count: number;
+    correct_rate: number;
+    avg_points: number;
+    option_distribution: Array<{
+      id: string;
+      label: string;
+      is_correct: boolean;
+      count: number;
+    }>;
+  }>;
 }
 
 // One row of the discussion_posts table.
@@ -458,6 +671,11 @@ export interface StudySession {
   actual_minutes: number | null;
   notes: string | null;
   rescheduled_from: string | null;
+  plan_id?: string | null;
+  lesson_id?: string | null;
+  quiz_id?: string | null;
+  auto_generated?: boolean;
+  student_edited?: boolean;
 }
 
 // Study session enriched with course title and study method name.
@@ -520,6 +738,61 @@ export interface PersonalMaterial {
   created_at: string;
 }
 
+export interface StudyPlanSummary {
+  sessions_created?: number;
+  removed_stale_auto?: number;
+  preserved_sessions?: number;
+  unscheduled_count?: number;
+  unscheduled_items?: Array<{ title: string; kind: string; reason: string }>;
+  courses_covered?: number;
+  generated_at?: string;
+}
+
+export interface StudyPlan {
+  id: string;
+  student_id: string;
+  title: string;
+  horizon_days: number;
+  daily_cap_min: number;
+  status: "active" | "archived";
+  summary: StudyPlanSummary;
+  generated_at: string;
+}
+
+export interface PlanJob {
+  id: string;
+  plan_id: string | null;
+  trigger_reason: string;
+  status: "pending" | "processing" | "completed" | "failed";
+  result: StudyPlanSummary;
+  error_message: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface StudyPlanState {
+  plan: StudyPlan | null;
+  jobs: PlanJob[];
+  counts: {
+    auto_upcoming: number;
+    protected_sessions: number;
+    total_sessions: number;
+  };
+}
+
+export interface StudyAdherenceSummary {
+  scope: "course" | "department";
+  enrolled_students: number;
+  privacy_suppressed: boolean;
+  students_with_active_plan: number;
+  students_with_sessions_7d: number;
+  planned_sessions_30d: number;
+  completed_sessions_30d: number;
+  missed_sessions_30d: number;
+  adherence_percent: number | null;
+  avg_actual_minutes_per_student_7d: number;
+}
+
 // One row of study_tasks.
 export interface StudyTask {
   id: string;
@@ -556,4 +829,30 @@ export interface StudyAvailability {
   end_time: string;
 }
 
+// One verified linked account returned by GET /api/v1/account-switcher.
+export interface LinkedAccount {
+  id: string;
+  linked_user_id: string;
+  full_name: string;
+  email: string | null;
+  role: Role;
+  status: AccountStatus;
+  avatar_url: string | null;
+  last_verified_at: string;
+  created_at: string;
+}
 
+// Response returned by POST /api/v1/account-switcher/switch after live password re-verification.
+export interface SwitchAccountResponse {
+  user: {
+    id: string;
+    email: string;
+    full_name: string;
+    role: Role;
+    status: AccountStatus;
+  };
+  session: {
+    access_token: string;
+    refresh_token: string;
+  };
+}

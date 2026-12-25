@@ -1,8 +1,18 @@
+<<<<<<< HEAD
 node_modules/
 build/
 dist/
 coverage/
 .DS_Store
 *.log
+=======
+node_modules
+.next
+.next-build
+dist
+*.tsbuildinfo
+>>>>>>> 6a3e3a7 (chore: snapshot current fixes before advisor-plan Phase 1)
 .env*
 !.env.example
+next-env.d.ts
+/backend/dist/

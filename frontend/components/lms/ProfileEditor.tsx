@@ -146,7 +146,7 @@ export default function ProfileEditor({ initialProfile }: { initialProfile: Prof
               className="h-16 w-16 rounded-full object-cover border border-border shadow-sm"
             />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-xl font-bold text-white shadow-sm">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 border border-primary/25 text-xl font-bold text-primary shadow-sm">
               {initials}
             </div>
           )}

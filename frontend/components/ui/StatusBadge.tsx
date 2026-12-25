@@ -17,6 +17,9 @@ const BADGE_STYLES: Record<string, string> = {
   partial: "bg-warning-subtle text-warning border border-warning/30",
   missed: "bg-danger-subtle text-danger border border-danger/30 font-bold animate-pulse",
   rescheduled: "bg-surface-2 text-accent border border-accent/30",
+  needs_grading: "bg-warning-subtle text-warning border border-warning/30",
+  in_progress: "bg-primary-subtle text-primary border border-primary/30",
+  failed: "bg-danger-subtle text-danger border border-danger/30",
 };
 
 // Displays a color-coded status badge pill.

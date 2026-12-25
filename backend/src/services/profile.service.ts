@@ -1,19 +1,10 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { profileRepository } from "../repositories/profile.repository";
-import { instructorApplicationRepository } from "../repositories/instructorApplication.repository";
 import { fileRepository } from "../repositories/file.repository";
 import { AppError, badRequest, mapSupabaseError, notFound } from "../utils/errors";
 
-// Reads a trimmed string field from Supabase Auth user_metadata.
-function metaText(meta: Record<string, unknown>, key: string): string | null {
-  const raw = meta[key];
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
 export class ProfileService {
-  // Returns the current authenticated user's profile, signed avatar URL, and latest instructor application if any.
+  // Returns the current authenticated user's profile and signed avatar URL.
   async getMe(supabase: SupabaseClient, userId: string) {
     const { data: profile, error } = await profileRepository.findByIdWithError(supabase, userId);
     if (error) {
@@ -37,24 +28,21 @@ export class ProfileService {
       avatarSignedUrl = signed?.signedUrl ?? null;
     }
 
-    const { data: latestApp } = await instructorApplicationRepository.findLatestByUser(supabase, userId);
-
     return {
       ...profile,
       avatar_signed_url: avatarSignedUrl,
-      latest_application: latestApp ?? null,
+      latest_application: null,
     };
   }
 
-  // Ensures the authenticated user has a profile row, creating it only when missing from Auth metadata (never client body).
+  // Ensures an admin-provisioned account has its profile row; blocks self-signup profile creation.
   async ensureOwnProfile(supabase: SupabaseClient, user: User) {
     const existingRes = await profileRepository.findByIdWithError(supabase, user.id);
     if (existingRes.data) {
-      const { data: latestApp } = await instructorApplicationRepository.findLatestByUser(supabase, user.id);
       return {
         ...existingRes.data,
         avatar_signed_url: null,
-        latest_application: latestApp ?? null,
+        latest_application: null,
         created: false,
       };
     }
@@ -63,72 +51,35 @@ export class ProfileService {
       throw mapSupabaseError(existingRes.error, "Could not verify user profile");
     }
 
-    // Prefer the SECURITY DEFINER RPC so profile creation works cleanly under RLS without service_role.
+    // Only admin-provisioned accounts carry the raw_app_meta_data marker.
+    const appMeta = (user.app_metadata ?? {}) as Record<string, unknown>;
+    if (appMeta.provisioned_by_admin !== true) {
+      throw new AppError(
+        403,
+        "SELF_REGISTRATION_DISABLED",
+        "Self-registration is disabled. Accounts must be issued by an administrator."
+      );
+    }
+
+    // Delegate strictly to the SECURITY DEFINER RPC (which also verifies raw_app_meta_data).
     const rpcRes = await profileRepository.ensureOwnProfileViaRpc(supabase);
     if (rpcRes.data) {
-      const { data: latestApp } = await instructorApplicationRepository.findLatestByUser(supabase, user.id);
       return {
         ...rpcRes.data,
         avatar_signed_url: null,
-        latest_application: latestApp ?? null,
+        latest_application: null,
         created: true,
       };
     }
 
-    const rpcMissing =
-      rpcRes.error?.code === "42883" ||
-      rpcRes.error?.code === "PGRST202" ||
-      (rpcRes.error?.message ?? "").toLowerCase().includes("ensure_own_profile");
-
-    if (!rpcMissing && rpcRes.error) {
-      throw mapSupabaseError(rpcRes.error, "Could not finish setting up your account");
-    }
-
-    // Fallback insert strictly from verified Supabase Auth user fields (always role 'student').
-    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-    const requestedRole: "student" | "instructor" =
-      metaText(meta, "requested_role") === "instructor" ? "instructor" : "student";
-    const status: "active" | "pending" = requestedRole === "instructor" ? "pending" : "active";
-
-    const insertRes = await profileRepository.insertOwnProfileFallback(supabase, {
-      id: user.id,
-      email: user.email ?? null,
-      full_name: metaText(meta, "full_name") ?? user.email ?? "User",
-      requested_role: requestedRole,
-      status,
-      department: metaText(meta, "department"),
-      study_year: metaText(meta, "study_year"),
-      bio: metaText(meta, "bio"),
-    });
-
-    if (insertRes.error || !insertRes.data) {
-      if (insertRes.error?.code === "23505") {
-        const retryRes = await profileRepository.findByIdWithError(supabase, user.id);
-        if (retryRes.data) {
-          return {
-            ...retryRes.data,
-            avatar_signed_url: null,
-            latest_application: null,
-            created: false,
-          };
-        }
-      }
-      throw new AppError(
-        409,
-        "PROFILE_SETUP_REQUIRED",
-        "We are finishing setting up your account. Please ask an administrator to run supabase/09_ensure_profile_rpc.sql and recreate the sign-up trigger."
-      );
-    }
-
-    return {
-      ...insertRes.data,
-      avatar_signed_url: null,
-      latest_application: null,
-      created: true,
-    };
+    throw new AppError(
+      409,
+      "PROFILE_SETUP_REQUIRED",
+      "Your account profile could not be initialized yet. Please contact your administrator."
+    );
   }
 
-  // Updates editable profile fields for the authenticated user (never role, status, or requested_role).
+  // Updates editable profile fields for the authenticated user (never role, status, department_id, or user_code).
   async updateOwnProfile(
     supabase: SupabaseClient,
     userId: string,

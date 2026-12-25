@@ -11,6 +11,7 @@ const envSchema = z.object({
   FRONTEND_ORIGIN: z.string().min(1).default("http://localhost:3000"),
   SUPABASE_URL: z.string().url("SUPABASE_URL must be a valid URL"),
   SUPABASE_ANON_KEY: z.string().min(1, "SUPABASE_ANON_KEY is required"),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
 });
 
 // Parses and exports validated environment configuration.

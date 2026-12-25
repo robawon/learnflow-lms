@@ -11,6 +11,10 @@ import {
   deleteStudyTask,
   detachMaterial,
   finishSession,
+  generateMyStudyPlan,
+  getCourseStudyAdherence,
+  getDepartmentStudyAdherence,
+  getMyStudyPlan,
   getPreferences,
   getSessionDetail,
   listAvailability,
@@ -21,10 +25,11 @@ import {
   markMissed,
   rescheduleSession,
   suggestMethods,
+  updateSession,
   updateStudyTask,
   upsertPreferences,
 } from "../controllers/planner.controller";
-import { requireActive, requireAuth } from "../middleware/auth";
+import { requireActive, requireAuth, requireRole } from "../middleware/auth";
 import { writeRateLimiter } from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import { idParamSchema, paginationQuerySchema } from "../schemas/common";
@@ -34,13 +39,16 @@ import {
   createPersonalMaterialSchema,
   createSessionSchema,
   createStudyTaskSchema,
+  departmentAdherenceQuerySchema,
   finishSessionSchema,
+  generateStudyPlanSchema,
   listAvailabilityQuerySchema,
   listPersonalMaterialsQuerySchema,
   listSessionsQuerySchema,
   listTasksQuerySchema,
   rescheduleSessionSchema,
   suggestMethodSchema,
+  updateSessionSchema,
   updateStudyTaskSchema,
   upsertPreferencesSchema,
 } from "../schemas/planner.schema";
@@ -226,6 +234,41 @@ router.delete(
   writeRateLimiter,
   validate({ params: idParamSchema }),
   deleteAvailability
+);
+
+// Automatic study plan generation & editing sessions.
+router.get("/me/study-plan", requireAuth, requireActive, getMyStudyPlan);
+router.post(
+  "/me/study-plan/generate",
+  requireAuth,
+  requireActive,
+  writeRateLimiter,
+  validate({ body: generateStudyPlanSchema }),
+  generateMyStudyPlan
+);
+router.patch(
+  "/study-sessions/:id",
+  requireAuth,
+  requireActive,
+  writeRateLimiter,
+  validate({ params: idParamSchema, body: updateSessionSchema }),
+  updateSession
+);
+
+// Privacy-safe aggregated study adherence (staff / dept heads / admins).
+router.get(
+  "/courses/:id/study-adherence",
+  requireAuth,
+  requireRole("instructor", "department_head", "admin"),
+  validate({ params: idParamSchema }),
+  getCourseStudyAdherence
+);
+router.get(
+  "/departments/study-adherence",
+  requireAuth,
+  requireRole("department_head", "admin"),
+  validate({ query: departmentAdherenceQuerySchema }),
+  getDepartmentStudyAdherence
 );
 
 export default router;

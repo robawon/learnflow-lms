@@ -398,6 +398,8 @@ export class PlannerService {
       planned_minutes: oldSession.planned_minutes,
       rescheduled_from: oldSession.id,
       status: "planned",
+      auto_generated: false,
+      student_edited: true,
     });
     if (createErr || !created) {
       throw mapSupabaseError(createErr, "Could not reschedule study session");
@@ -424,6 +426,36 @@ export class PlannerService {
     });
     if (error || !data) {
       throw mapSupabaseError(error, "Could not mark session as missed");
+    }
+    return data;
+  }
+
+  // Updates a study session and marks it student_edited so regeneration never overwrites it.
+  async updateSession(
+    supabase: SupabaseClient,
+    sessionId: string,
+    payload: {
+      title?: string;
+      planned_start?: string;
+      planned_minutes?: number;
+      notes?: string | null;
+    }
+  ) {
+    const patch: Record<string, unknown> = { student_edited: true };
+    if (payload.title !== undefined) patch.title = payload.title;
+    if (payload.planned_minutes !== undefined) patch.planned_minutes = payload.planned_minutes;
+    if (payload.notes !== undefined) patch.notes = payload.notes;
+    if (payload.planned_start !== undefined) {
+      const d = new Date(payload.planned_start);
+      if (Number.isNaN(d.getTime())) {
+        throw badRequest("Invalid planned_start timestamp");
+      }
+      patch.planned_start = d.toISOString();
+    }
+
+    const { data, error } = await plannerRepository.updateSession(supabase, sessionId, patch);
+    if (error || !data) {
+      throw mapSupabaseError(error, "Could not update study session");
     }
     return data;
   }

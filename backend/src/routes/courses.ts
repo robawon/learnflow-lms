@@ -131,11 +131,11 @@ router.delete(
   deleteLesson
 );
 
-// Course gradebook
+// Course gradebook (read-only for department head of course)
 router.get(
   "/:id/gradebook",
   requireAuth,
-  requireRole("instructor", "admin"),
+  requireRole("instructor", "department_head", "admin"),
   validate({ params: idParamSchema }),
   getCourseGradebook
 );

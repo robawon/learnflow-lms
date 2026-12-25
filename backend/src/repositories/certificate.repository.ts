@@ -11,7 +11,7 @@ export class CertificateRepository {
     const { from, to } = getPaginationRange(params.page, params.pageSize);
     return supabase
       .from("certificates")
-      .select("*, courses(id, title, category, profiles(full_name))", { count: "exact" })
+      .select("*, profiles(id, full_name), courses(id, title, category, profiles(full_name))", { count: "exact" })
       .eq("student_id", studentId)
       .order("issued_at", { ascending: false })
       .range(from, to);

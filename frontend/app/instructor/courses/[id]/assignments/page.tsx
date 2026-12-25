@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Flash from "@/components/ui/Flash";
-import { getServerAccessToken, serverApiFetch } from "@/lib/api/server";
+import { getServerAccessToken, serverApiFetchRaw } from "@/lib/api/server";
 import type { CourseAssignmentItem, PaginationMeta } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { createAssignment, deleteAssignment, updateAssignment } from "@/modules/lms/actions/assignments";
@@ -33,7 +33,7 @@ export default async function CourseAssignments({
 
   let result: CourseAssignmentsResponse;
   try {
-    result = await serverApiFetch<CourseAssignmentsResponse>(
+    result = await serverApiFetchRaw<CourseAssignmentsResponse>(
       `/courses/${params.id}/assignments?page=1&pageSize=50`,
       { token }
     );
@@ -41,7 +41,8 @@ export default async function CourseAssignments({
     notFound();
   }
 
-  const { course, data: assignments } = result;
+  if (!result?.course) notFound();
+  const { course, data: assignments = [] } = result;
 
   return (
     <div className="space-y-6">
@@ -137,7 +138,7 @@ export default async function CourseAssignments({
       </div>
 
       {/* New assignment form */}
-      <form action={createAssignment} className="card max-w-2xl space-y-3">
+      <form action={createAssignment} className="card w-full space-y-3">
         <h2 className="font-semibold text-main">New assignment</h2>
         <input type="hidden" name="course_id" value={course.id} />
         <input name="title" placeholder="Title" required className="input" />
