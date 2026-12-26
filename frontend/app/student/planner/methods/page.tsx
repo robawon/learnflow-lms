@@ -36,6 +36,11 @@ export default async function MethodsPage() {
           {methods.map((m) => (
             <div key={m.id} className="card space-y-2">
               <h3 className="font-serif text-lg font-bold text-main">{m.name}</h3>
+                            <p className="text-sm font-semibold text-primary">
+                                 {m.rating_count
+                  ? `★ ${m.avg_rating} (${m.rating_count} ${m.rating_count === 1 ? "rating" : "ratings"})`
+                  : "No ratings yet"}
+              </p>
               <p className="text-sm text-muted">{m.description}</p>
               <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-primary">Best for</p>
               <p className="text-sm text-main">{m.best_for}</p>

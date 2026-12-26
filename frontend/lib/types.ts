@@ -422,6 +422,8 @@ export interface StudyMethod {
   best_for: string;
   steps: string[];
   min_minutes: number | null;
+    avg_rating?: number | null;
+  rating_count?: number;
 }
 
 // One row of the study_method_rules table: a condition that favours a method.

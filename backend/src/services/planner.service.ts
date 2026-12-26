@@ -106,7 +106,18 @@ export class PlannerService {
     if (error) {
       throw mapSupabaseError(error, "Could not load study methods");
     }
-    const items = data ?? [];
+        // Adds the average rating to each method. If the rating function is missing, ratings stay empty.
+    const { data: ratings } = await plannerRepository.methodRatingSummary(supabase);
+        type RatingRow = { method_id: number; avg_rating: number; rating_count: number };
+    const byMethod = new Map<number, RatingRow>();
+    for (const r of (ratings ?? []) as RatingRow[]) {
+      byMethod.set(r.method_id, r);
+    }
+    const items = (data ?? []).map((m: { id: number }) => ({
+      ...m,
+      avg_rating: byMethod.get(m.id)?.avg_rating ?? null,
+      rating_count: Number(byMethod.get(m.id)?.rating_count ?? 0),
+    }));
     return {
       data: items,
       meta: buildPaginationMeta(params.page, params.pageSize, count ?? items.length),
