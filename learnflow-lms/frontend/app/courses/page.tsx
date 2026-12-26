@@ -56,7 +56,7 @@ export default async function CoursesPage({
     <div className="min-h-screen bg-bg text-main selection:bg-primary/20">
       <PublicNav />
 
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
+      <main className="w-full px-4 py-10 sm:px-8 lg:px-12 xl:px-16">
         {/* Banner header */}
         <div className="max-w-2xl">
           <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-main">
@@ -117,7 +117,7 @@ export default async function CoursesPage({
         </div>
 
         {/* Course Cards Grid */}
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {courses.map((c) => {
             const gradient = getGradientFromTitle(c.title);
             return (

@@ -60,7 +60,7 @@ function LiveError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
-export interface StudentDashboardData {
+interface StudentDashboardData {
   next_deadline: { id: string; title: string; due_at: string; course_title: string } | null;
   next_session: { id: string; title: string; planned_start: string; planned_minutes: number; method_name: string | null } | null;
   week_minutes: number;
@@ -73,8 +73,8 @@ export interface StudentDashboardData {
 }
 
 // Live bento KPI cards for the Student dashboard.
-export function StudentLiveCards({ initialData = null }: { initialData?: StudentDashboardData | null }) {
-  const { data, loading, error, now, refresh } = useLiveDashboard<StudentDashboardData>("student", initialData);
+export function StudentLiveCards() {
+  const { data, loading, error, now, refresh } = useLiveDashboard<StudentDashboardData>("student");
 
   if (loading) return <LiveSkeleton />;
   if (error || !data) return <LiveError message={error ?? "No data"} onRetry={refresh} />;

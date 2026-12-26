@@ -856,18 +856,3 @@ export interface SwitchAccountResponse {
     refresh_token: string;
   };
 }
-
-// One day entry in GET /api/v1/me/study-progress last_7_days strip.
-export interface StudyProgressDay {
-  date: string;
-  minutes: number;
-}
-
-// Response returned by GET /api/v1/me/study-progress.
-export interface StudyProgress {
-  current_streak_days: number;
-  longest_streak_days: number;
-  minutes_this_week: number;
-  weekly_goal_minutes: number;
-  last_7_days: StudyProgressDay[];
-}

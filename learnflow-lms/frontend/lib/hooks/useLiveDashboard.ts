@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api/client";
 
@@ -8,51 +8,47 @@ export type DashboardRole = "student" | "instructor" | "admin";
 
 // Hook that fetches live dashboard summary from the backend API,
 // subscribes to Supabase Realtime postgres_changes, and falls back to 30s polling (paused when hidden).
-export function useLiveDashboard<T>(role: DashboardRole, initialData: T | null = null) {
-  const [data, setData] = useState<T | null>(initialData);
-  const [loading, setLoading] = useState(initialData === null);
+export function useLiveDashboard<T>(role: DashboardRole) {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const hasDataRef = useRef(initialData !== null);
 
   const fetchSummary = useCallback(async () => {
     try {
-      let token: string | null = null;
-      try {
-        const supabase = createClient();
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        token = session?.access_token ?? null;
-      } catch {
-        token = null;
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        setError("Not authenticated");
+        setLoading(false);
+        return;
       }
 
-      const result = await apiFetch<T>(`/dashboard/${role}`, { token });
-      hasDataRef.current = true;
+      const result = await apiFetch<T>(`/dashboard/${role}`, {
+        token: session.access_token,
+      });
       setData(result);
       setError(null);
     } catch (err) {
-      if (!hasDataRef.current) {
-        setError(err instanceof Error ? err.message : "Failed to load live dashboard");
-      }
+      setError(err instanceof Error ? err.message : "Failed to load live dashboard");
     } finally {
       setLoading(false);
     }
   }, [role]);
 
-  // Initial fetch (if no SSR data) + 30s fallback polling (paused when tab is hidden)
+  // Initial fetch + 30s fallback polling (paused when tab is hidden)
   useEffect(() => {
-    if (initialData === null) {
-      fetchSummary();
-    }
+    fetchSummary();
     const interval = setInterval(() => {
       if (!document.hidden) {
         fetchSummary();
       }
     }, 30000);
     return () => clearInterval(interval);
-  }, [fetchSummary, initialData]);
+  }, [fetchSummary]);
 
   // 1-second tick for live countdowns
   useEffect(() => {
@@ -62,33 +58,29 @@ export function useLiveDashboard<T>(role: DashboardRole, initialData: T | null =
 
   // Supabase Realtime subscription
   useEffect(() => {
-    try {
-      const supabase = createClient();
-      const tables =
-        role === "student"
-          ? ["assignments", "submissions", "enrollments", "study_sessions", "lesson_progress"]
-          : role === "instructor"
-          ? ["assignments", "submissions", "enrollments", "courses"]
-          : ["profiles", "courses", "enrollments", "submissions", "study_sessions"];
+    const supabase = createClient();
+    const tables =
+      role === "student"
+        ? ["assignments", "submissions", "enrollments", "study_sessions", "lesson_progress"]
+        : role === "instructor"
+        ? ["assignments", "submissions", "enrollments", "courses"]
+        : ["profiles", "courses", "enrollments", "submissions", "study_sessions"];
 
-      const channel = supabase.channel(`live-dashboard-${role}`);
-      tables.forEach((table) => {
-        channel.on(
-          "postgres_changes",
-          { event: "*", schema: "public", table },
-          () => {
-            fetchSummary();
-          }
-        );
-      });
-      channel.subscribe();
+    const channel = supabase.channel(`live-dashboard-${role}`);
+    tables.forEach((table) => {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table },
+        () => {
+          fetchSummary();
+        }
+      );
+    });
+    channel.subscribe();
 
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    } catch {
-      return undefined;
-    }
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [role, fetchSummary]);
 
   return { data, loading, error, now, refresh: fetchSummary };

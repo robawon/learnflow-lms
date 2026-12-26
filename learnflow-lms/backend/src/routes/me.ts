@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth } from "../middleware/auth";
 import { authRateLimiter, writeRateLimiter } from "../middleware/rateLimit";
 import { validate } from "../middleware/validate";
 import { updateProfileSchema } from "../schemas/profile.schema";
-import { ensureMyProfile, getMe, updateMe } from "../controllers/profile.controller"
+import { ensureMyProfile, getMe, updateMe } from "../controllers/profile.controller";
 
 const router = Router();
 

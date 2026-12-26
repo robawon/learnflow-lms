@@ -68,17 +68,20 @@ export default function Home() {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden mesh-gradient-hero pb-20 pt-10 lg:pb-24 lg:pt-16">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
+          <div className="grid items-center gap-12 lg:grid-cols-12 xl:gap-16">
             {/* Left Column: Clean editorial typography & CTAs */}
             <div className="lg:col-span-6 space-y-6 text-left">
               <p className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-4 py-1.5 text-xs font-semibold text-primary dark:bg-surface dark:text-main dark:border-border">
                 Study planner + courses
               </p>
 
-              <h1 className="font-serif text-5xl sm:text-6xl font-bold tracking-tight leading-[1.06] text-main [text-wrap:balance]">
+              <h1 className="font-serif text-5xl sm:text-6xl xl:text-7xl font-bold tracking-tight leading-[1.06] text-main [text-wrap:balance]">
                 Study smarter.
                 <span className="block text-primary mt-1">Finish stronger.</span>
               </h1>
 
+              <p className="max-w-2xl text-base sm:text-lg text-muted leading-relaxed">
                 Plan assignments, track deadlines, and stay focused with built-in study sessions, all in one place.
               </p>
 
@@ -118,6 +121,7 @@ export default function Home() {
 
       {/* Metrics Strip */}
       <section className="border-y border-border bg-surface py-10">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
           <div className="grid grid-cols-2 gap-6 md:grid-cols-4 text-center">
             <div className="p-3">
               <p className="font-serif text-3xl sm:text-4xl font-bold text-primary tabular-nums">
@@ -149,6 +153,7 @@ export default function Home() {
 
       {/* Features Grid */}
       <section className="py-20 bg-bg">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-main [text-wrap:balance]">
               Everything you need to master your studies
@@ -158,7 +163,7 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3 lg:gap-8">
             {FEATURES.map((f, i) => (
               <GlowCard key={f.title} glowColor={i === 2 ? "brown" : "blue"}>
                 <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-surface-2 border border-border">
@@ -174,6 +179,7 @@ export default function Home() {
 
       {/* How LearnFlow Works */}
       <section className="border-t border-border bg-surface py-20">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
           <div className="text-center max-w-xl mx-auto mb-14">
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-main">
               How LearnFlow works
@@ -183,7 +189,7 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
             {HOW_IT_WORKS.map((item) => (
               <div
                 key={item.step}
@@ -211,6 +217,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="border-t border-border bg-bg py-10 text-xs text-muted">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>© {new Date().getFullYear()} LearnFlow. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-6">
             <Link href="/courses" className="hover:text-main transition">Courses</Link>

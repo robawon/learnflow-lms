@@ -7,10 +7,9 @@ import {
   BentoFocusCard,
   BentoSemiGauge,
 } from "@/components/dashboard/BentoWidgets";
-import { StudentLiveCards, type StudentDashboardData } from "@/components/dashboard/LiveCards";
-import { StudyProgressCard } from "@/components/dashboard/StudyProgressCard";
+import { StudentLiveCards } from "@/components/dashboard/LiveCards";
 import { getServerAccessToken, serverApiFetch, serverApiFetchPaginated } from "@/lib/api/server";
-import type { MyAssignmentItem, Profile, StudyProgress, StudySession } from "@/lib/types";
+import type { MyAssignmentItem, Profile, StudySession } from "@/lib/types";
 import { daysBetween, formatDateTime } from "@/lib/utils";
 
 // Returns a time-of-day greeting label.
@@ -29,17 +28,14 @@ export default async function StudentHome() {
   const now = new Date();
   const weekAgoMs = now.getTime() - 7 * 86400000;
 
-  const [profile, enrollmentsRes, assignmentsRes, sessions, initialDashboard, initialStudyProgress] =
-    await Promise.all([
-      serverApiFetch<Profile>("/me", { token }),
-      serverApiFetchPaginated<{ id: string; status: string }>("/me/enrollments?status=active&page=1&pageSize=1", {
-        token,
-      }),
-      serverApiFetchPaginated<MyAssignmentItem>("/me/assignments?page=1&pageSize=50", { token }),
-      serverApiFetch<StudySession[]>("/me/study-sessions?page=1&pageSize=50", { token }),
-      serverApiFetch<StudentDashboardData>("/dashboard/student", { token }).catch(() => null),
-      serverApiFetch<StudyProgress>("/me/study-progress", { token }).catch(() => null),
-    ]);
+  const [profile, enrollmentsRes, assignmentsRes, sessions] = await Promise.all([
+    serverApiFetch<Profile>("/me", { token }),
+    serverApiFetchPaginated<{ id: string; status: string }>("/me/enrollments?status=active&page=1&pageSize=1", {
+      token,
+    }),
+    serverApiFetchPaginated<MyAssignmentItem>("/me/assignments?page=1&pageSize=50", { token }),
+    serverApiFetch<StudySession[]>("/me/study-sessions?page=1&pageSize=50", { token }),
+  ]);
 
   const courseCount = enrollmentsRes.meta.total ?? 0;
 
@@ -102,10 +98,7 @@ export default async function StudentHome() {
       />
 
       {/* Live Bento KPI Strip */}
-      <StudentLiveCards initialData={initialDashboard} />
-
-      {/* Study Streak & Weekly Goal Progress */}
-      <StudyProgressCard initialData={initialStudyProgress} />
+      <StudentLiveCards />
 
       {/* Donezo-style Bento Analytics Row */}
       <div className="grid gap-4 lg:grid-cols-12">
