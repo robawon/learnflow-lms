@@ -32,10 +32,20 @@ export default async function AdminCourses({
   });
   if (q) params.set("q", q);
 
-  const { data: courses, meta } = await serverApiFetchPaginated<AdminCourseRow>(
-    `/admin/courses?${params.toString()}`,
-    { token }
-  );
+  let courses: AdminCourseRow[] = [];
+  let meta = { page, pageSize: 20, total: 0, totalPages: 1 };
+  let loadError: string | undefined;
+
+  try {
+    const res = await serverApiFetchPaginated<AdminCourseRow>(
+      `/admin/courses?${params.toString()}`,
+      { token }
+    );
+    courses = res.data;
+    meta = res.meta ?? meta;
+  } catch (err) {
+    loadError = err instanceof Error ? err.message : "Could not load courses from the server.";
+  }
 
   return (
     <div className="space-y-6">
@@ -44,7 +54,7 @@ export default async function AdminCourses({
         subtitle={`Every course on the platform (${meta.total} total).`}
       />
 
-      <Flash msg={searchParams.msg} error={searchParams.error} />
+      <Flash msg={searchParams.msg} error={searchParams.error ?? loadError} />
 
       <form className="flex flex-wrap gap-2">
         <input

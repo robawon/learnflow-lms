@@ -69,8 +69,13 @@ export default async function CoursesPage({
 
         {loadError && (
           <div className="mt-6 rounded-2xl border border-warning/40 bg-warning-subtle/50 p-4 text-sm text-main">
-            Course data could not be loaded yet ({loadError}). Set <code className="font-mono text-xs">SUPABASE_URL</code> and{" "}
-            <code className="font-mono text-xs">SUPABASE_ANON_KEY</code> in Secrets to connect your database.
+            Course data could not be loaded yet ({loadError}).
+            {/supabase|env|secret|config|unavailable/i.test(loadError) && (
+              <>
+                {" "}Set <code className="font-mono text-xs">SUPABASE_URL</code> and{" "}
+                <code className="font-mono text-xs">SUPABASE_ANON_KEY</code> in your backend environment variables to connect your database.
+              </>
+            )}
           </div>
         )}
 

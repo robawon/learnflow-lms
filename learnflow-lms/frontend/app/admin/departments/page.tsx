@@ -13,7 +13,7 @@ export default async function AdminDepartmentsPage() {
   let loadError: string | undefined;
 
   try {
-    const res = await serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=200", {
+    const res = await serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=100", {
       token,
     });
     departments = res.data;

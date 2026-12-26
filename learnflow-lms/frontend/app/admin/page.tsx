@@ -41,7 +41,7 @@ export default async function AdminUsers({
 
   const page = Math.max(1, Number(searchParams.page ?? "1") || 1);
   const requestedSize = Number(searchParams.pageSize ?? String(DEFAULT_PAGE_SIZE)) || DEFAULT_PAGE_SIZE;
-  const pageSize = Math.min(500, Math.max(10, requestedSize));
+  const pageSize = Math.min(200, Math.max(10, requestedSize));
   const q = searchParams.q?.trim() ?? "";
   const role = searchParams.role?.trim() ?? "";
   const status = searchParams.status?.trim() ?? "";
@@ -65,7 +65,7 @@ export default async function AdminUsers({
         ok: false as const,
         message: err instanceof Error ? err.message : "Could not load users from the server.",
       })),
-    serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=200", { token }).catch(() => ({
+    serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=100", { token }).catch(() => ({
       data: [] as Department[],
       meta: EMPTY_META,
     })),
