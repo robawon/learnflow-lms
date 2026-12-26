@@ -22,7 +22,7 @@ export default async function AdminAccountRequestsPage() {
         ok: false as const,
         message: err instanceof Error ? err.message : "Could not load account requests.",
       })),
-    serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=200", { token }).catch(() => ({
+    serverApiFetchPaginated<Department>("/admin/departments?page=1&pageSize=100", { token }).catch(() => ({
       data: [] as Department[],
     })),
     serverApiFetch<{ configured: boolean }>("/admin/provisioning-status", { token }).catch(() => ({
