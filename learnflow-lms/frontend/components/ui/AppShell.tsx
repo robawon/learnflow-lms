@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import AccountSwitcher from "./AccountSwitcher";
 import Logo from "./Logo";
 import NavLink from "./NavLink";
-import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 import type { Role } from "@/lib/types";
 
@@ -279,7 +278,21 @@ export default function AppShell({
 
             {/* Right Utility Icons + Profile Chip */}
             <div className="flex items-center gap-2.5 shrink-0">
-              <NotificationBell initialUnreadCount={unreadBadge} />
+              <Link
+                href="/notifications"
+                aria-label="Notifications"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-muted transition hover:border-primary/40 hover:text-primary"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                {unreadBadge > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white dark:text-bg">
+                    {unreadBadge > 9 ? "9+" : unreadBadge}
+                  </span>
+                )}
+              </Link>
 
               <ThemeToggle />
 
@@ -329,7 +342,6 @@ export default function AppShell({
               >
                 {initials}
               </Link>
-              <NotificationBell initialUnreadCount={unreadBadge} />
               <ThemeToggle />
               <form action="/auth/signout" method="post">
                 <button className="text-xs font-semibold text-muted hover:text-danger">

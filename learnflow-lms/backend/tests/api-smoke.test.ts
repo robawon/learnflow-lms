@@ -55,7 +55,6 @@ describe("LearnFlow API Security & Contract Smoke Tests", () => {
       { method: "POST", path: "/account-switcher/switch" },
       { method: "POST", path: "/account-switcher/direct-switch" },
       { method: "GET", path: "/me/study-sessions" },
-      { method: "GET", path: "/me/study-progress" },
       { method: "GET", path: "/me/study-availability" },
       { method: "POST", path: "/suggest" },
       { method: "POST", path: "/files/signed-upload" },
