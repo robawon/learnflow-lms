@@ -1,3 +1,4 @@
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPaginationRange } from "../utils/pagination";
 
@@ -17,7 +18,10 @@ export class PlannerRepository {
 
     return query;
   }
-
+  // Reads the average rating and the number of ratings of every study method (SQL function).
+  async methodRatingSummary(supabase: SupabaseClient) {
+    return supabase.rpc("method_rating_summary");
+  }
   // Loads all study methods and matching rules for the suggestion engine.
   async listMethodsAndRules(supabase: SupabaseClient) {
     const [methods, rules] = await Promise.all([
