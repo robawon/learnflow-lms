@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import GradebookCsvExport from "@/components/lms/GradebookCsvExport";
 import StudyAdherenceCard from "@/components/lms/StudyAdherenceCard";
 import PageHeader from "@/components/ui/PageHeader";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -18,7 +19,8 @@ export default async function InstructorCourseGradebook({
   let gradebook: CourseGradebook;
   try {
     gradebook = await serverApiFetch<CourseGradebook>(`/courses/${params.id}/gradebook`, { token });
-  } catch {
+    } catch {
+  
     notFound();
   }
 
@@ -67,6 +69,7 @@ export default async function InstructorCourseGradebook({
         subtitle={`${gradebook.students.length} assigned student(s) · ${gradebook.assignments.length} assignment(s) · ${gradebook.total_lessons} lesson(s)`}
         action={
           <div className="flex flex-wrap gap-3">
+            <GradebookCsvExport gradebook={gradebook} />
             {avgLessonPct !== null && (
               <div className="rounded-2xl border border-border bg-surface-2 px-4 py-2 text-right">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Avg Completion</p>
