@@ -252,7 +252,7 @@ export class CourseRepository {
   async listActiveStudents(supabase: SupabaseClient, courseId: string) {
     const primary = await supabase
       .from("enrollments")
-      .select("student_id, status, enrolled_at, profiles(id, full_name, email, user_code, study_year, section)")
+      .select("student_id, status, enrolled_at, profiles!enrollments_student_id_fkey(id, full_name, email, user_code, study_year, section)")
       .eq("course_id", courseId)
       .in("status", ["active", "completed"])
       .order("enrolled_at", { ascending: true });
@@ -260,7 +260,7 @@ export class CourseRepository {
 
     return supabase
       .from("enrollments")
-      .select("student_id, status, enrolled_at, profiles(id, full_name, email)")
+      .select("student_id, status, enrolled_at, profiles!enrollments_student_id_fkey(id, full_name, email)")
       .eq("course_id", courseId)
       .in("status", ["active", "completed"])
       .order("enrolled_at", { ascending: true });
