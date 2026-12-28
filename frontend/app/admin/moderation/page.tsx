@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Flash from "@/components/ui/Flash";
 import PageHeader from "@/components/ui/PageHeader";
+import LoadErrorBanner from "@/components/ui/LoadErrorBanner";
 import { getServerAccessToken, serverApiFetchPaginated } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/utils";
 import { deleteReportedPost, dismissReportedPost } from "@/modules/lms/actions/admin";
@@ -27,10 +28,22 @@ export default async function AdminModerationPage({
   if (!token) redirect("/login");
 
   const page = Math.max(1, Number(searchParams.page ?? 1) || 1);
-  const { data: posts, meta } = await serverApiFetchPaginated<ReportedPostRow>(
-    `/admin/reported-posts?page=${page}&pageSize=20`,
-    { token }
-  );
+  let result;
+  try {
+    result = await serverApiFetchPaginated<ReportedPostRow>(
+      `/admin/reported-posts?page=${page}&pageSize=20`, { token }
+    );
+    if (!Array.isArray(result.data) || !result.meta) throw new Error("Invalid API response");
+  } catch (error) {
+    console.error("Failed to load reported posts", error);
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Content Moderation" subtitle="Flagged discussion posts awaiting review." />
+        <LoadErrorBanner resource="reported posts" />
+      </div>
+    );
+  }
+  const { data: posts, meta } = result;
 
   return (
     <div className="space-y-6 animate-fade-in-up">
