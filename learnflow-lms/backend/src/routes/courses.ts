@@ -7,6 +7,7 @@ import {
   courseStatusSchema,
   createCourseSchema,
   createMaterialSchema,
+  gradebookExportQuerySchema,
   lessonSchema,
   listCoursesQuerySchema,
   moduleSchema,
@@ -23,6 +24,7 @@ import {
   deleteLesson,
   deleteMaterial,
   deleteModule,
+  exportCourseGradebookCsv,
   getCourseDetail,
   getCourseGradebook,
   listMaterials,
@@ -138,6 +140,13 @@ router.get(
   requireRole("instructor", "department_head", "admin"),
   validate({ params: idParamSchema }),
   getCourseGradebook
+);
+router.get(
+  "/:id/gradebook/export-csv",
+  requireAuth,
+  requireRole("instructor", "department_head", "admin"),
+  validate({ params: idParamSchema, query: gradebookExportQuerySchema }),
+  exportCourseGradebookCsv
 );
 
 // Course materials

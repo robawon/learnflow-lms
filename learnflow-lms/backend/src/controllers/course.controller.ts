@@ -1,6 +1,7 @@
 import { NextFunction, Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import { courseService } from "../services/course.service";
+import { buildGradebookCsv, type GradebookCompletionFilter } from "../services/gradebookCsv.service";
 
 // Controller: lists published courses with search, category filter, sort, and pagination.
 export async function listPublishedCourses(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -145,6 +146,26 @@ export async function getCourseGradebook(req: AuthenticatedRequest, res: Respons
   try {
     const data = await courseService.getCourseGradebook(req.supabase!, String(req.params.id));
     res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Controller: exports the filtered course gradebook as a formula-injection-safe CSV download.
+export async function exportCourseGradebookCsv(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const gradebook = await courseService.getCourseGradebook(req.supabase!, String(req.params.id));
+    const { q, year, section, completion } = req.query as unknown as {
+      q?: string;
+      year?: string;
+      section?: string;
+      completion?: GradebookCompletionFilter;
+    };
+    const { filename, csv } = buildGradebookCsv(gradebook, { q, year, section, completion });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(csv);
   } catch (err) {
     next(err);
   }

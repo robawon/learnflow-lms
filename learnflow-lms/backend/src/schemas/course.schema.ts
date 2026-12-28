@@ -46,3 +46,11 @@ export const createMaterialSchema = z.object({
   file_path: z.string().trim().min(3).max(500),
   file_type: z.string().trim().max(120).optional().nullable(),
 });
+
+// Query parameters for filtered gradebook CSV export.
+export const gradebookExportQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  year: z.string().trim().max(100).optional(),
+  section: z.string().trim().max(100).optional(),
+  completion: z.enum(["all", "completed", "incomplete", "missing", "ungraded"]).default("all"),
+});
