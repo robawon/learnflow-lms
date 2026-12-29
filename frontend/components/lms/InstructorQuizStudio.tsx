@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/ui/StatusBadge";
 import QuizCsvImport from "@/components/lms/QuizCsvImport";
@@ -83,6 +83,12 @@ export default function InstructorQuizStudio({
   const router = useRouter();
   const [tab, setTab] = useState<StudioTab>("questions");
   const [quiz, setQuiz] = useState<QuizDetail>(initialQuiz);
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [questionTypeFilter, setQuestionTypeFilter] = useState<QuizQuestionType | "all">("all");
+  const [questionDifficultyFilter, setQuestionDifficultyFilter] = useState<
+    "all" | "easy" | "medium" | "hard"
+  >("all");
+  const [questionTopicFilter, setQuestionTopicFilter] = useState("");
   const [attempts, setAttempts] = useState<QuizAttempt[]>(initialAttempts);
   const [monitor, setMonitor] = useState<QuizMonitorSnapshot | null>(null);
   const [analysis, setAnalysis] = useState<QuizItemAnalysis | null>(null);
@@ -155,6 +161,34 @@ export default function InstructorQuizStudio({
   const [accExtraAttempts, setAccExtraAttempts] = useState("0");
   const [accExtendedDue, setAccExtendedDue] = useState("");
   const [accNote, setAccNote] = useState("");
+
+  const questionTopics = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          quiz.questions
+            .map((question) => question.topic?.trim())
+            .filter((topic): topic is string => Boolean(topic))
+        )
+      ).sort((a, b) => a.localeCompare(b)),
+    [quiz.questions]
+  );
+  const filteredQuestions = useMemo(() => {
+    const search = questionSearch.trim().toLocaleLowerCase();
+    return quiz.questions
+      .map((question, index) => ({ question, index }))
+      .filter(({ question }) => {
+        const type = question.question_type ?? "single_choice";
+        const difficulty = question.difficulty ?? "medium";
+        const topic = question.topic?.trim() ?? "";
+        return (
+          (!search || question.prompt.toLocaleLowerCase().includes(search)) &&
+          (questionTypeFilter === "all" || type === questionTypeFilter) &&
+          (questionDifficultyFilter === "all" || difficulty === questionDifficultyFilter) &&
+          (!questionTopicFilter || topic === questionTopicFilter)
+        );
+      });
+  }, [quiz.questions, questionSearch, questionTypeFilter, questionDifficultyFilter, questionTopicFilter]);
 
   const flash = (msg: string) => {
     setError(null);
@@ -727,7 +761,83 @@ export default function InstructorQuizStudio({
 
           {/* Existing question bank */}
           <section className="space-y-3">
-            {quiz.questions.map((q, idx) => (
+            <div className="card space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
+                  Search questions
+                  <input
+                    type="search"
+                    value={questionSearch}
+                    onChange={(e) => setQuestionSearch(e.target.value)}
+                    placeholder="Search question prompts..."
+                    className="input mt-1 normal-case tracking-normal"
+                  />
+                </label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
+                  Question type
+                  <select
+                    value={questionTypeFilter}
+                    onChange={(e) => setQuestionTypeFilter(e.target.value as QuizQuestionType | "all")}
+                    className="input mt-1 normal-case tracking-normal"
+                  >
+                    <option value="all">All types</option>
+                    {QUESTION_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
+                  Difficulty
+                  <select
+                    value={questionDifficultyFilter}
+                    onChange={(e) =>
+                      setQuestionDifficultyFilter(e.target.value as "all" | "easy" | "medium" | "hard")
+                    }
+                    className="input mt-1 normal-case tracking-normal"
+                  >
+                    <option value="all">All difficulties</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
+                  Topic
+                  <select
+                    value={questionTopicFilter}
+                    onChange={(e) => setQuestionTopicFilter(e.target.value)}
+                    className="input mt-1 normal-case tracking-normal"
+                  >
+                    <option value="">All topics</option>
+                    {questionTopics.map((topic) => (
+                      <option key={topic} value={topic}>
+                        {topic}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted">
+                  Showing {filteredQuestions.length} of {quiz.questions.length} questions
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuestionSearch("");
+                    setQuestionTypeFilter("all");
+                    setQuestionDifficultyFilter("all");
+                    setQuestionTopicFilter("");
+                  }}
+                  className="btn-ghost text-sm"
+                >
+                  Clear filters
+                </button>
+              </div>
+            </div>
+            {filteredQuestions.map(({ question: q, index }) => (
               <div key={q.id} className="card space-y-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-1">
@@ -740,7 +850,7 @@ export default function InstructorQuizStudio({
                       {q.topic && <span>&middot; {q.topic}</span>}
                     </div>
                     <h3 className="font-medium text-main">
-                      {idx + 1}. {q.prompt}
+                      {index + 1}. {q.prompt}
                     </h3>
                   </div>
                   {!readOnly && (
@@ -814,6 +924,9 @@ export default function InstructorQuizStudio({
             ))}
             {quiz.questions.length === 0 && (
               <p className="text-sm text-muted">No questions yet. Add your first question below.</p>
+            )}
+            {quiz.questions.length > 0 && filteredQuestions.length === 0 && (
+              <p className="text-sm text-muted">No questions match your filters.</p>
             )}
           </section>
 
