@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/ui/StatusBadge";
+import QuizCsvImport from "@/components/lms/QuizCsvImport";
 import { apiFetch, apiFetchPaginated, getApiBase } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -1091,6 +1092,7 @@ export default function InstructorQuizStudio({
               </button>
             </form>
           )}
+          <QuizCsvImport quizId={quiz.id} readOnly={readOnly} onImported={refreshQuiz} />
         </div>
       )}
 
