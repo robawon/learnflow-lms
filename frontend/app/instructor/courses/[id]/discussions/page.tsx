@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import DiscussionThread from "@/components/lms/DiscussionThread";
 import PageHeader from "@/components/ui/PageHeader";
+import LoadErrorBanner from "@/components/ui/LoadErrorBanner";
+import { ApiClientError } from "@/lib/api/client";
 import { getServerAccessToken, serverApiFetch, serverApiFetchRaw } from "@/lib/api/server";
 import type { CourseDetail, DiscussionPost, Profile } from "@/lib/types";
 
@@ -19,43 +21,40 @@ export default async function InstructorCourseDiscussions({
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const [profile, rawDiscussions, fallbackCourse] = await Promise.all([
-    serverApiFetch<Profile>("/me", { token }).catch(() => null),
-    serverApiFetchRaw<CourseDiscussionsResponse>(`/courses/${params.id}/discussions?page=1&pageSize=100`, {
-      token,
-    }).catch(() => null),
-    serverApiFetch<CourseDetail>(`/courses/${params.id}`, { token }).catch(() => null),
-  ]);
-
-  if (!profile) redirect("/login");
-
-  const course =
-    rawDiscussions?.course ??
-    (fallbackCourse ? { id: fallbackCourse.id, title: fallbackCourse.title } : null);
-  const posts = Array.isArray(rawDiscussions?.data)
-    ? rawDiscussions.data
-    : Array.isArray(rawDiscussions)
-      ? (rawDiscussions as unknown as DiscussionPost[])
-      : [];
-
-  if (!course) {
+  // Only an expired/invalid session should send the user back to login.
+  // Network and server errors should remain visible on this page.
+  let profile: Profile;
+  let rawDiscussions: CourseDiscussionsResponse | DiscussionPost[];
+  let course: { id: string; title: string };
+  try {
+    profile = await serverApiFetch<Profile>("/me", { token });
+    rawDiscussions = await serverApiFetchRaw<CourseDiscussionsResponse | DiscussionPost[]>(
+      `/courses/${params.id}/discussions?page=1&pageSize=100`, { token }
+    );
+    if (!rawDiscussions || (!Array.isArray(rawDiscussions) && !Array.isArray(rawDiscussions.data))) {
+      throw new Error("Invalid discussions response");
+    }
+    if (!Array.isArray(rawDiscussions) && rawDiscussions.course) {
+      course = rawDiscussions.course;
+    } else {
+      const fallbackCourse = await serverApiFetch<CourseDetail>(`/courses/${params.id}`, { token });
+      course = { id: fallbackCourse.id, title: fallbackCourse.title };
+    }
+  } catch (error) {
+    if (error instanceof ApiClientError && error.status === 401) redirect("/login");
+    console.error("Failed to load instructor discussions", error);
     return (
       <div className="space-y-6 animate-fade-in-up">
-        <Link
-          href={`/instructor/courses/${params.id}`}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-        >
+        <Link href={`/instructor/courses/${params.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
           &larr; Back to course
         </Link>
-        <div className="card space-y-3 py-10 text-center">
-          <h1 className="font-serif text-2xl font-bold text-main">Discussions unavailable</h1>
-          <p className="text-sm text-muted">
-            We couldn&apos;t load discussions for this course right now. Please try again in a moment.
-          </p>
-        </div>
+        <PageHeader title="Course Discussions" subtitle="Answer student questions and review any flagged messages." />
+        <LoadErrorBanner resource="discussions for this course" />
       </div>
     );
   }
+
+  const posts = Array.isArray(rawDiscussions) ? rawDiscussions : rawDiscussions.data ?? [];
 
   return (
     <div className="space-y-6 animate-fade-in-up">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import PageHeader from "@/components/ui/PageHeader";
+import LoadErrorBanner from "@/components/ui/LoadErrorBanner";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { getServerAccessToken, serverApiFetchPaginated } from "@/lib/api/server";
 
@@ -21,9 +22,20 @@ export default async function MyCourses() {
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const { data: rows } = await serverApiFetchPaginated<EnrolledCourse>("/me/enrollments?page=1&pageSize=50", {
-    token,
-  });
+  let result;
+  try {
+    result = await serverApiFetchPaginated<EnrolledCourse>("/me/enrollments?page=1&pageSize=50", { token });
+    if (!Array.isArray(result.data)) throw new Error("Invalid API response");
+  } catch (error) {
+    console.error("Failed to load courses", error);
+    return (
+      <div className="space-y-6">
+        <PageHeader title="My courses" subtitle="Courses you are enrolled in or awaiting approval for." action={<Link href="/courses" className="btn-ghost">Browse catalog</Link>} />
+        <LoadErrorBanner resource="your courses" />
+      </div>
+    );
+  }
+  const { data: rows } = result;
 
   return (
     <div className="space-y-6">

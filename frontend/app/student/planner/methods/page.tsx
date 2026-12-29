@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import PageHeader from "@/components/ui/PageHeader";
+import LoadErrorBanner from "@/components/ui/LoadErrorBanner";
 import { getServerAccessToken, serverApiFetchPaginated } from "@/lib/api/server";
 import type { StudyMethod } from "@/lib/types";
 import SuggesterForm from "@/modules/planner/components/SuggesterForm";
@@ -11,10 +12,24 @@ export default async function MethodsPage() {
   const token = await getServerAccessToken();
   if (!token) redirect("/login");
 
-  const { data: methods } = await serverApiFetchPaginated<StudyMethod>(
-    "/study-methods?page=1&pageSize=50",
-    { token }
-  );
+  let result;
+  try {
+    result = await serverApiFetchPaginated<StudyMethod>("/study-methods?page=1&pageSize=50", { token });
+    if (!Array.isArray(result.data)) throw new Error("Invalid API response");
+  } catch (error) {
+    console.error("Failed to load study methods", error);
+    return (
+      <div className="space-y-8">
+        <PageHeader title="Study methods" subtitle="Find the right method for your situation, or browse them all." action={<Link href="/student/planner" className="btn-ghost text-sm">&larr; Back to planner</Link>} />
+        <SuggesterForm />
+        <section className="space-y-3">
+          <h2 className="font-serif text-xl font-bold text-main">All methods</h2>
+          <LoadErrorBanner resource="study methods" />
+        </section>
+      </div>
+    );
+  }
+  const { data: methods } = result;
 
   return (
     <div className="space-y-8">
@@ -32,6 +47,9 @@ export default async function MethodsPage() {
 
       <section className="space-y-3">
         <h2 className="font-serif text-xl font-bold text-main">All methods</h2>
+        {methods.length === 0 && (
+          <p className="text-muted">No study methods are available yet.</p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {methods.map((m) => (
             <div key={m.id} className="card space-y-2">

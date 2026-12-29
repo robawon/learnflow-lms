@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import PageHeader from "@/components/ui/PageHeader";
+import LoadErrorBanner from "@/components/ui/LoadErrorBanner";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { getServerAccessToken, serverApiFetchPaginated } from "@/lib/api/server";
 import type { MyAssignmentItem } from "@/lib/types";
@@ -30,10 +31,20 @@ export default async function StudentAssignments({
   });
   if (q) params.set("q", q);
 
-  const { data: assignments, meta } = await serverApiFetchPaginated<MyAssignmentItem>(
-    `/me/assignments?${params.toString()}`,
-    { token }
-  );
+  let result;
+  try {
+    result = await serverApiFetchPaginated<MyAssignmentItem>(`/me/assignments?${params.toString()}`, { token });
+    if (!Array.isArray(result.data) || !result.meta) throw new Error("Invalid API response");
+  } catch (error) {
+    console.error("Failed to load assignments", error);
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Assignments" subtitle="Everything due across your enrolled courses." action={<Link href="/student/grades" className="btn-ghost text-sm">View grades &rarr;</Link>} />
+        <LoadErrorBanner resource="assignments" />
+      </div>
+    );
+  }
+  const { data: assignments, meta } = result;
 
   return (
     <div className="space-y-6">
