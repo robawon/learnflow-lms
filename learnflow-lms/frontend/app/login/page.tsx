@@ -21,7 +21,7 @@ export default function LoginPage({
 }) {
   const [identifier, setIdentifier] = useState(searchParams.identifier ?? "");
   const [password, setPassword] = useState("");
-  const [rememberDevice, setRememberDevice] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(searchParams.error ?? "");
