@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   fetchBackendProfile,
   getSupabasePublicConfig,
+  hasPersistentEncryptionKey,
   readSavedAccounts,
   toPublicSavedAccounts,
   upsertSavedAccount,
@@ -16,10 +17,14 @@ export const dynamic = "force-dynamic";
 // GET /auth/accounts — returns safe metadata for remembered accounts (never returns tokens).
 export async function GET(request: NextRequest) {
   const accounts = readSavedAccounts(request);
-  return NextResponse.json({ data: toPublicSavedAccounts(accounts) });
+  return NextResponse.json({
+    data: toPublicSavedAccounts(accounts),
+    persistentKey: hasPersistentEncryptionKey(),
+  });
 }
 
-// POST /auth/accounts — explicitly opts in a verified session into the encrypted device cookie.
+// POST /auth/accounts — explicitly opts in a verified session into the encrypted device cookie
+// (or silently rotates an existing entry when onlyIfSaved is true).
 export async function POST(request: NextRequest) {
   if (!verifySameOriginRequest(request)) {
     return NextResponse.json(
@@ -36,9 +41,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { access_token?: unknown; refresh_token?: unknown } | null = null;
+  let body: { access_token?: unknown; refresh_token?: unknown; onlyIfSaved?: unknown } | null = null;
   try {
-    body = (await request.json()) as { access_token?: unknown; refresh_token?: unknown };
+    body = (await request.json()) as {
+      access_token?: unknown;
+      refresh_token?: unknown;
+      onlyIfSaved?: unknown;
+    };
   } catch {
     return NextResponse.json(
       { error: { code: "BAD_REQUEST", message: "Invalid JSON payload." } },
@@ -48,6 +57,7 @@ export async function POST(request: NextRequest) {
 
   const accessToken = typeof body?.access_token === "string" ? body.access_token.trim() : "";
   const refreshToken = typeof body?.refresh_token === "string" ? body.refresh_token.trim() : "";
+  const onlyIfSaved = body?.onlyIfSaved === true;
 
   if (!accessToken || !refreshToken) {
     return NextResponse.json(
@@ -68,6 +78,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const existing = readSavedAccounts(request);
+  if (onlyIfSaved && !existing.some((a) => a.id === data.user.id)) {
+    return NextResponse.json({
+      data: toPublicSavedAccounts(existing),
+      persistentKey: hasPersistentEncryptionKey(),
+    });
+  }
+
   const profile = await fetchBackendProfile(accessToken);
   if (profile && (profile.status === "suspended" || profile.status === "rejected")) {
     return NextResponse.json(
@@ -76,7 +94,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const existing = readSavedAccounts(request);
   const updated = upsertSavedAccount(existing, {
     id: data.user.id,
     rt: refreshToken,
@@ -92,6 +109,7 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({
     data: toPublicSavedAccounts(updated),
+    persistentKey: hasPersistentEncryptionKey(),
   });
   writeSavedAccountsCookie(request, response, updated);
   return response;

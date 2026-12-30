@@ -1,4 +1,7 @@
 import crypto from "crypto";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import type { NextRequest, NextResponse } from "next/server";
 import type { AccountStatus, Profile, Role } from "@/lib/types";
 
@@ -37,14 +40,42 @@ const VALID_STATUSES = new Set<AccountStatus>(["active", "suspended", "pending",
 
 const globalForKey = globalThis as typeof globalThis & { __lfSavedAccountsKey?: Buffer };
 
-// Derives a 32-byte AES-256-GCM key from env var or falls back to a process-local CSPRNG key.
+const DEV_KEY_PATH = path.join(os.tmpdir(), ".learnflow-switcher-key");
+
+// Returns true when the encryption key will remain consistent across serverless requests/restarts.
+export function hasPersistentEncryptionKey(): boolean {
+  if (process.env.ACCOUNT_SWITCHER_SECRET?.trim()) return true;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return true;
+  // On serverless platforms (e.g. Vercel), /tmp is per-instance so an env var secret is required.
+  return !process.env.VERCEL;
+}
+
+// Derives a 32-byte AES-256-GCM key from env var, or persists a CSPRNG key in os.tmpdir() for local/preview restarts.
 function getEncryptionKey(): Buffer {
   const configured = process.env.ACCOUNT_SWITCHER_SECRET?.trim();
   if (configured) {
-    return crypto.createHash("sha256").update(configured).digest();
+    return crypto.createHash("sha256").update(`lf-switcher-v1:${configured}`).digest();
+  }
+  const serverKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serverKey) {
+    return crypto.createHash("sha256").update(`lf-switcher-srv-v1:${serverKey}`).digest();
   }
   if (!globalForKey.__lfSavedAccountsKey) {
-    globalForKey.__lfSavedAccountsKey = crypto.randomBytes(32);
+    try {
+      if (fs.existsSync(DEV_KEY_PATH)) {
+        const stored = fs.readFileSync(DEV_KEY_PATH, "utf8").trim();
+        const buf = Buffer.from(stored, "hex");
+        if (buf.length === 32) {
+          globalForKey.__lfSavedAccountsKey = buf;
+          return buf;
+        }
+      }
+      const generated = crypto.randomBytes(32);
+      fs.writeFileSync(DEV_KEY_PATH, generated.toString("hex"), { mode: 0o600 });
+      globalForKey.__lfSavedAccountsKey = generated;
+    } catch {
+      globalForKey.__lfSavedAccountsKey = crypto.randomBytes(32);
+    }
   }
   return globalForKey.__lfSavedAccountsKey;
 }

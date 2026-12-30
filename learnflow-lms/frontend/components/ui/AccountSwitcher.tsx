@@ -66,13 +66,14 @@ export default function AccountSwitcher({
 
   const [addIdentifier, setAddIdentifier] = useState("");
   const [addPassword, setAddPassword] = useState("");
-  const [rememberAdded, setRememberAdded] = useState(false);
+  const [rememberAdded, setRememberAdded] = useState(true);
   const [submittingAdd, setSubmittingAdd] = useState(false);
 
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [togglingCurrent, setTogglingCurrent] = useState(false);
   const [signingOutAll, setSigningOutAll] = useState(false);
+  const [persistentKey, setPersistentKey] = useState(true);
 
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +93,33 @@ export default function AccountSwitcher({
     } catch {
       // Ignore storage access errors.
     }
+  }, []);
+
+  // Keep already-remembered accounts' rotated Supabase refresh tokens fresh while browsing.
+  useEffect(() => {
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED" && session?.access_token && session.refresh_token) {
+        void fetch("/auth/accounts", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "LearnFlow",
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+            onlyIfSaved: true,
+          }),
+        }).catch(() => undefined);
+      }
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   // Loads remembered accounts from the server-decrypted httpOnly cookie (safe metadata only).
@@ -115,8 +143,14 @@ export default function AccountSwitcher({
         return;
       }
 
-      const json = (await cookieRes.json()) as { data?: RememberedAccount[] };
+      const json = (await cookieRes.json()) as {
+        data?: RememberedAccount[];
+        persistentKey?: boolean;
+      };
       setAccounts(Array.isArray(json.data) ? json.data : []);
+      if (typeof json.persistentKey === "boolean") {
+        setPersistentKey(json.persistentKey);
+      }
     } catch {
       setError("Could not load saved accounts.");
     } finally {
@@ -246,6 +280,11 @@ export default function AccountSwitcher({
     setMsg(null);
 
     try {
+      const supabase = createClient();
+      const {
+        data: { session: currentSession },
+      } = await supabase.auth.getSession();
+
       const res = await fetch("/auth/accounts/switch", {
         method: "POST",
         headers: {
@@ -253,7 +292,11 @@ export default function AccountSwitcher({
           "X-Requested-With": "LearnFlow",
         },
         credentials: "same-origin",
-        body: JSON.stringify({ userId: account.id }),
+        body: JSON.stringify({
+          userId: account.id,
+          current_access_token: currentSession?.access_token,
+          current_refresh_token: currentSession?.refresh_token,
+        }),
       });
 
       const json = (await res.json().catch(() => null)) as {
@@ -261,14 +304,19 @@ export default function AccountSwitcher({
           user: { role?: string; status?: string; must_change_password?: boolean };
           session: { access_token: string; refresh_token: string };
           accounts?: RememberedAccount[];
+          persistentKey?: boolean;
         };
         accounts?: RememberedAccount[];
+        persistentKey?: boolean;
         error?: { code?: string; message?: string };
       } | null;
 
       if (!res.ok || !json?.data?.session) {
         if (Array.isArray(json?.accounts)) {
           setAccounts(json.accounts);
+        }
+        if (typeof json?.persistentKey === "boolean") {
+          setPersistentKey(json.persistentKey);
         }
         // If session expired/revoked, prefill add form so the user can sign back in effortlessly.
         if (json?.error?.code === "SAVED_SESSION_EXPIRED") {
@@ -281,7 +329,6 @@ export default function AccountSwitcher({
         return;
       }
 
-      const supabase = createClient();
       const { error: setErr } = await supabase.auth.setSession({
         access_token: json.data.session.access_token,
         refresh_token: json.data.session.refresh_token,
@@ -360,6 +407,26 @@ export default function AccountSwitcher({
       }
 
       const supabase = createClient();
+      // Preserve the account we are switching away from so the user can switch back without re-entering its password.
+      const {
+        data: { session: leavingSession },
+      } = await supabase.auth.getSession();
+      if (leavingSession?.access_token && leavingSession.refresh_token) {
+        await fetch("/auth/accounts", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "LearnFlow",
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            access_token: leavingSession.access_token,
+            refresh_token: leavingSession.refresh_token,
+            onlyIfSaved: !rememberAdded,
+          }),
+        }).catch(() => undefined);
+      }
+
       const { error: setErr } = await supabase.auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken,
@@ -385,7 +452,7 @@ export default function AccountSwitcher({
 
       setAddIdentifier("");
       setAddPassword("");
-      setRememberAdded(false);
+      setRememberAdded(true);
       setOpen(false);
       navigateForUser(nextUser);
     } catch (err) {
@@ -571,8 +638,13 @@ export default function AccountSwitcher({
           </div>
 
           {/* Alerts */}
-          {(msg || error) && (
+          {(!persistentKey || msg || error) && (
             <div className="px-3.5 pt-3 space-y-2">
+              {!persistentKey && (
+                <div className="rounded-xl border border-warning/40 bg-warning-subtle/60 px-3 py-2 text-[11px] text-main">
+                  Add <code className="font-mono text-[10px]">ACCOUNT_SWITCHER_SECRET</code> to your frontend Vercel environment variables and redeploy so saved accounts persist across switches.
+                </div>
+              )}
               {msg && (
                 <div className="rounded-xl border border-success/30 bg-success-subtle px-3 py-2 text-xs text-success">
                   {msg}

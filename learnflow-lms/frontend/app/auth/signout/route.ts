@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       );
     }
   } else {
-    await supabase.auth.signOut().catch(() => undefined);
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
   }
 
   const wantsJson = request.headers.get("accept")?.includes("application/json") ?? false;
